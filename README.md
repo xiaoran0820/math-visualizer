@@ -10,6 +10,7 @@ Photograph or type in a math problem, and a **local large model** reads it, work
 - **Segment diagrams**: word problems annotated with braces showing the quantities
 - **Checked against the problem**: lengths, angles, perpendicular and parallel lines, midpoints, coordinates, equations and inequality systems are read from the problem text and checked one by one on the finished figure; if something is wrong the model is asked to fix it or try again, and equations or regions stated in the problem are drawn directly by the program
 - **Worked solutions** (optional): the local model explains the solution step by step
+- **Chinese, Japanese and English interface**: follows the system language, or choose under Settings; worked solutions are written in the interface language (see [Languages](#languages))
 
 With the default configuration, all model inference runs on your own machine and no cloud API is called. If you point `OLLAMA_HOST` or `OPENAI_BASE_URL` at another machine, photos and problem text are sent to that machine (the page warns you when this is the case). LAN mode (`npm run lan`) lets any device on the same network use the service, so only turn it on in networks you trust.
 
@@ -58,6 +59,20 @@ Copy `.env.example` to `.env` and edit:
 | `CORS_ORIGINS` | *(empty)* | Origins allowed to call the API from another origin, e.g. `capacitor://localhost,https://localhost` for a packaged app |
 
 With more memory you can use a larger model (for example `qwen3.5:9b` or `qwen3-vl:30b-a3b-instruct`): drawing gets more accurate and slower.
+
+## Languages
+
+The interface is available in Chinese, Japanese and English (in the app it is called 数形 in Chinese and Japanese, MathViz in English). By default it follows the system language; **Settings → Language** overrides it. Devices that used the app before this was added keep the Chinese interface until you change it.
+
+- Everything the page shows is translated: buttons, help, error messages, the condition checks under the figure, command errors and the built-in examples (each has its own Japanese and English version).
+- **Worked solutions** are written in the interface language, even when the problem is in another language.
+- **What the model sees does not change**: the prompts for recognition, analysis and repair, and the command errors and check results sent back to the model, stay in Chinese, because the fine-tuned model was trained on them. Drawing, checking and repair all use the Chinese the model writes.
+- **The model's analysis and the labels in its figure are translated after drawing** (Japanese and English interface): one more model call translates the title, given, find, how the figure was built, what to look for, and the text labels in the figure; the progress list shows it as an extra step. Only text changes — commands and coordinates stay the same, so the figure and the condition checks are identical (`npm test` compares every figure in the examples and in the training data before and after). The fine-tuned drawing model only writes drawing JSON, so the translation uses the base model.
+- **Every part of the translation is checked by the program**: formulas and numbers must come back unchanged, live values in labels (such as `{Distance(D, E)}`) must stay where they were, and the text must really be in the target language (no Chinese left in English; no simplified-only characters, copied Chinese sentences or stray English words in Japanese). A part that fails stays in Chinese, and the progress step says how many. The checks cannot catch a wrong but well-formed translation (see below).
+- **Defaults**: translation is on, except with the phone's built-in model and the Japanese interface. On 20 dev problems the phone's 2B base model left 28% of the Japanese fields in Chinese, and 8 of the 67 fields it did translate used a wrong term or changed the meaning (for example 直方体 “rectangular prism” became 立方体 “cube”), while Japanese readers can mostly follow the Chinese original. Its English was much better: 11% stayed in Chinese, and 2 of the 83 translated fields were wrong. The 4B model used on a computer kept 5% of the Japanese and 2% of the English fields in Chinese; 4 of the 121 Japanese fields it translated were wrong (for example 开口向上 “opens upward” became 上に凸, which means “opens downward”), and its English had no clear errors. Translation adds one model call after drawing: about 140 generated tokens with 2B and 280 with 4B (drawing itself generates about 220 and 360). Settings → “Translate what the model writes” changes it. Details: `eval/LOG.md` (2026-12-02) and `eval/results/translate-2026-12-01.json`.
+- Conditions are read from the problem text mainly from Chinese wording and from symbols (AB = 5, DE ⊥ AC); for Japanese and English problems often only the symbolic conditions are checked.
+- The messages printed in the terminal follow `LC_ALL` / `LC_MESSAGES` / `LANG` (Chinese when none is set).
+- The text lives in `public/lib/i18n/` (`zh.js`, `ja.js`, `en.js`); `npm test` checks that the three files have the same keys and that the page has no hard-coded text left.
 
 ## How it works
 
@@ -129,7 +144,10 @@ src/llm.js           Local model client (Ollama / OpenAI-compatible) with timeou
 public/
   index.html, styles.css, app.js        Page and interaction flow
   manifest.webmanifest, sw.js, icons/   PWA: add to home screen, works offline
-  examples.js        Built-in example problems
+  examples.js        Built-in example problems (Chinese, plus Japanese and English versions)
+  lib/i18n.js        Interface languages: picks the language, looks up text, formats program messages by their key
+  lib/i18n/          The interface text in Chinese (zh.js), Japanese (ja.js) and English (en.js)
+  lib/display-words.js  The few words the engine writes into figures ("otherwise", yes/no), set by the interface language
   lib/api.js         The only code that talks to the server (server address is configurable)
   lib/prompts.js     Prompts and output JSON schemas, shared by the server and the on-device (phone) model
   lib/expr.js        Expression parser (implicit multiplication, Unicode, common LaTeX) and LaTeX printer
@@ -147,6 +165,7 @@ public/
 scripts/mock-llm.js      A fake model server for testing the page without Ollama (npm run mock)
 scripts/build-mobile.js  Builds dist/ for packaging into a mobile app (npm run build:mobile)
 scripts/eval.js          Model evaluation on a fixed problem set (npm run eval)
+scripts/solve-lang-check.mjs  Checks that worked solutions come out in the interface language (Ollama must be running)
 eval/                    Evaluation problems (problems.js: development set, holdout.js: held-out set), problem images, results,
                          and LOG.md: the development log of problems met and how they were solved (screenshots in eval/screenshots/)
 docs/api.md              HTTP API and its NDJSON events
