@@ -72,6 +72,31 @@
   }
 }
 
+/* ---------- 动效参数（规范 docs/ui-motion.md 第 3 节；原型 prototype/ui-motion/motion.css） ----------
+   出处（2026-12-03 查过的一手资料）：
+   - NN/g《Response Times: The 3 Important Limits》：0.1 s 内感觉是“立刻”，1 s 内思路不断；
+   - Material 1《Duration & easing》：进入 225 ms、离开 195 ms，超过 400 ms 可能就太慢；
+   - Material 3 的时长和缓动（取自 Flutter 的 material/motion.dart）：short2 100、short3 150、medium1 250、medium4 400 ms；
+     standard = cubic-bezier(0.2, 0, 0, 1)，standardAccelerate = cubic-bezier(0.3, 0, 1, 1)；
+   - Shopify Editions 秋季 ’26（在浏览器里实测的计算样式）：目录圆点的缓动 cubic-bezier(0.65, 0, 0.35, 1)，文字透明度 150 ms；
+   - Apple HIG Accessibility：打开“减少动态效果”时，把位移换成淡入淡出。
+   改 App 的第 1 步用到按下、卡片淡入、进度对勾这几样；其余是后面几步（作图、核对、解题思路）要用的，先放在一处。 */
+:root {
+  --m-instant: 100ms;     /* 按下的反馈 */
+  --m-quick: 150ms;       /* 离开、小的状态切换、卡片出现、减少动态效果时的淡入淡出 */
+  --m-enter: 250ms;       /* 进入：对象出现、聚焦、步骤换亮 */
+  --m-move: 400ms;        /* 已在画面上的东西从 A 到 B：参数、修正后的点、视角、指示条 */
+  --m-sequence: 1000ms;   /* 一整段编排（画完一张图、扫完一遍条件）的上限 */
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);  /* 进入、回应操作：快起慢停 */
+  --ease-exit: cubic-bezier(0.3, 0, 1, 1);      /* 离开 */
+  --ease-path: cubic-bezier(0.65, 0, 0.35, 1);  /* 起点终点都在画面里的移动：点、指示条、视角 */
+  --m-stagger-min: 30ms;  /* 作图时相邻两个对象开始的间隔，下限：60 Hz 下约 2 帧 */
+  --m-stagger-max: 90ms;  /* 同上，上限：小于 0.1 s */
+  --m-rise: 4px;          /* 标签淡入时从下面落定的距离：标签离它的点 7～9 px，移一半左右 */
+  --m-dim: 0.28;          /* 聚焦时其余对象的透明度 */
+  --m-press: 0.97;        /* 按下时缩到的比例：36 px 高的按钮约缩 1 px（目测） */
+}
+
 * { box-sizing: border-box; }
 html, body { margin: 0; }
 body {
@@ -83,6 +108,14 @@ body {
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .muted { color: var(--muted); font-weight: 400; }
 [hidden] { display: none !important; }
+
+/* 多语言（public/lib/i18n.js）：文字换成界面语言之前先不显示，免得日文、英文界面先闪一下中文 */
+html.i18n-pending body { visibility: hidden; }
+/* 日文界面用日文字体：同一个汉字在中文、日文字体里字形不同（如“直”“角”“骨”），用中文字体显示日文会不自然。
+   只设在 body 上让子元素继承（不能写成 :lang(ja) 套到每个元素上，那样会盖掉 KaTeX 公式自己的字体）。
+   模型写的题意分析目前是中文，app.js 给那几处标上 lang="zh-CN"，仍用中文字体。 */
+html:lang(ja) body, body [lang="ja"] { font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Yu Gothic", "Meiryo", "Noto Sans CJK JP", system-ui, sans-serif; }
+body [lang="zh-CN"] { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif; }
 
 /* ---------- 顶栏 ---------- */
 .topbar {
@@ -103,6 +136,7 @@ body {
 .model select {
   max-width: 220px; height: 32px; padding: 0 8px; font-size: 13px;
   border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text);
+  min-width: 0; flex: 0 1 auto; /* 窄屏放不下时选单变窄（英文名 MathViz 比“数形”宽，曾把右边的按钮挤出屏幕） */
 }
 .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); flex: none; }
 .dot.ok { background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 20%, transparent); }
@@ -162,7 +196,7 @@ body {
 .drop {
   border: 1.5px dashed color-mix(in srgb, var(--muted) 55%, transparent); border-radius: 12px;
   min-height: 210px; display: flex; align-items: center; justify-content: center; padding: 14px;
-  background: var(--surface-2); transition: border-color .15s, background .15s;
+  background: var(--surface-2); transition: border-color var(--m-quick), background var(--m-quick);
 }
 .drop.over { border-color: var(--brand); background: var(--brand-soft); }
 .drop-empty { text-align: center; }
@@ -270,6 +304,9 @@ textarea.input { resize: vertical; line-height: 1.7; }
 .fig-head { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; }
 .tag { font-size: 12px; padding: 1px 8px; border-radius: 6px; background: var(--brand-soft); color: var(--brand); white-space: nowrap; }
 .fig-tools { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+/* 日文、英文的按钮（拡大・縮小・リセット / Zoom in…）比中文长：标题和按钮放不下时，整排按钮换到下一行，不在窄栏里折成两行 */
+.figure-card > header { flex-wrap: wrap; }
+.figure-card .fig-tools { margin-left: auto; }
 .figure { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--fig-bg); position: relative; min-height: 120px; }
 .figure .placeholder { padding: 48px 16px; text-align: center; color: var(--muted); font-size: 14px; }
 .board2d { width: 100%; }
@@ -318,8 +355,8 @@ textarea.input { resize: vertical; line-height: 1.7; }
 .fig-tip { margin: 8px 0 0; color: var(--muted); font-size: 12px; }
 .fig-tip:empty { display: none; }
 
-.kv { display: grid; grid-template-columns: 44px 1fr; gap: 6px 10px; font-size: 14.5px; }
-.kv .k { color: var(--muted); font-size: 13px; padding-top: 2px; }
+.kv { display: grid; grid-template-columns: minmax(44px, max-content) 1fr; gap: 6px 10px; font-size: 14.5px; } /* 日文“求めるもの”比中文“已知”长：列宽随标签，至少 44px */
+.kv .k { color: var(--muted); font-size: 13px; padding-top: 2px; white-space: nowrap; }
 .kv ul { margin: 0; padding-left: 18px; }
 .layout-detail { margin-top: 10px; font-size: 14px; }
 .layout-detail summary { cursor: pointer; color: var(--text-2); font-size: 13px; }
@@ -327,7 +364,7 @@ textarea.input { resize: vertical; line-height: 1.7; }
 
 #cmdDetails > summary { cursor: pointer; display: flex; align-items: baseline; gap: 10px; list-style: none; }
 #cmdDetails > summary::-webkit-details-marker { display: none; }
-#cmdDetails > summary::before { content: "▸"; color: var(--muted); transition: transform .15s; display: inline-block; }
+#cmdDetails > summary::before { content: "▸"; color: var(--muted); transition: transform var(--m-quick) var(--ease-standard); display: inline-block; }
 #cmdDetails[open] > summary::before { transform: rotate(90deg); }
 #cmdDetails > summary .muted { font-size: 13px; }
 .code {
@@ -375,6 +412,28 @@ textarea.input { resize: vertical; line-height: 1.7; }
 .dialog-body pre { background: var(--surface-2); border-radius: 8px; padding: 10px 12px; overflow: auto; font: 12.5px/1.6 ui-monospace, Menlo, monospace; }
 .dialog.camera { padding: 14px; }
 .dialog.camera video { width: 100%; border-radius: 10px; background: #000; display: block; }
+
+/* ---------- 动效（规范 docs/ui-motion.md；参数在文件开头）：只动 transform 和 opacity ---------- */
+/* 按下的反馈：缩到 0.97，松开回原大，100 ms（规范第 5 节） */
+.btn, .chip, .play, .icon-btn, .seg-btn, .symbols button { transition: transform var(--m-instant) var(--ease-standard); }
+.btn:active:not(:disabled), .chip:active, .play:active, .icon-btn:active, .seg-btn:active, .symbols button:active { transform: scale(var(--m-press)); }
+/* 卡片、进度出现：只淡入 150 ms，不上滑（规范 4.5）。app.js 的 reveal() 加上这个类，播完去掉 */
+.is-entering { animation: mv-fade var(--m-quick) linear both; }
+@keyframes mv-fade { from { opacity: 0; } }
+/* 进度：做完的一步，对勾从 0.4 倍长到原大，150 ms（规范 4.4）；转圈仍是 0.8 s 一圈，光标仍是 1 s 闪一次 */
+.step.done .ic::after { animation: mv-check var(--m-quick) var(--ease-standard) both; }
+@keyframes mv-check { from { opacity: 0; transform: rotate(45deg) scale(0.4); } to { opacity: 1; transform: rotate(45deg) scale(1); } }
+
+/* 减少动态效果（规范第 6 节）：不缩放、不转、不闪，淡入改成直接出现，信息一样不少。
+   iOS 的 WKWebView 跟着“设置 → 辅助功能 → 动态效果 → 减弱动态效果”走 */
+@media (prefers-reduced-motion: reduce) {
+  .btn:active:not(:disabled), .chip:active, .play:active, .icon-btn:active, .seg-btn:active, .symbols button:active { transform: none; }
+  .is-entering { animation: none; }
+  .step.active .ic { animation: none; border-color: var(--brand); border-bottom-color: transparent; border-left-color: transparent; } /* 转圈停成静止的半圈，旁边的秒数照常走 */
+  .step.done .ic::after { animation: none; }
+  .problem.streaming::after { animation: none; }
+  #cmdDetails > summary::before { transition: none; }
+}
 
 /* ---------- 窄屏 ---------- */
 @media (max-width: 900px) {

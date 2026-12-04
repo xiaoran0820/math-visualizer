@@ -7,10 +7,14 @@ import { ImageEditor } from './lib/image.js';
 import { RunController } from './lib/runs.js';
 import { createApi, normalizeBaseUrl } from './lib/api.js';
 import { createDeviceApi, createOllamaDevicePlugin } from './lib/api-device.js';
-import { runPipeline, isPerfect } from './lib/pipeline.js';
+import { runPipeline, isPerfect, fixAnalysisText } from './lib/pipeline.js';
 import { extractFacts, verifyFacts } from './lib/constraints.js';
 import { tooLittleText, ocrQuality, ocrRetryHintFor, pickBetterOcr, ocrLangFor, ocrLangOf, dedupeOcr, dropOcrPreamble, cleanModelText, dropRunawayFigure, ocrRunawayWatch } from './lib/prompts.js';
-import { EXAMPLES } from './examples.js';
+import { examplesFor } from './examples.js';
+import { t, applyDom, setLang, getLang, resolveLang, say, factText, addedText, errorText, categoryText, htmlLang } from './lib/i18n.js';
+import { setDisplayWords } from './lib/display-words.js';
+import { buildTranslateRequest, applyTranslation, parseTranslation } from './lib/translate.js';
+import { holdOpenMath } from './motion/stream-text.js';
 
 const $ = (id) => document.getElementById(id);
 const store = {
@@ -38,7 +42,70 @@ const app = {
   added: [], // 程序按题目补画的内容
   ocrQuality: null, // 最近一次识别的质量（lib/prompts.js 的 ocrQuality）
   perf: [], // 最近几次模型请求的分阶段耗时，设置里的“性能数据”
+  steps: {}, // 进度条每一步的状态和说明（换界面语言时按新语言重写说明）
+  lastError: null, // 正在显示的报错（换语言时重新显示）
+  solveKey: 'solve.generate', // “解题思路”按钮当前的文字
+  // 第二档多语言：模型写的中文原文（作图、核对都用它），以及按界面语言翻好的版本
+  original: null, // { analysis, commands }
+  translated: {}, // { ja: { analysis, commands, report }, en: … }
+  shownLang: 'zh', // 现在显示的是哪种语言的版本
 };
+
+// ====================== 界面语言 ======================
+// 设置里存 'auto'（跟随系统）或 'zh' / 'ja' / 'en'。第一次打开这一版时：这台设备以前用过数形（存过数据）
+// 就记成 'zh'，保持原来的中文界面；新用户记成 'auto'，跟随系统语言。
+function langSetting() {
+  let v = store.get('lang', null);
+  if (v === null) {
+    let used = false;
+    try { used = ['mode', 'model', 'text', 'ocrLang', 'ocrLastLang', 'server', 'engine'].some((k) => localStorage.getItem(`mv.${k}`) !== null); } catch { /* 读不到就当新用户 */ }
+    v = used ? 'zh' : 'auto';
+    store.set('lang', v);
+  }
+  return v;
+}
+
+function applyLang() {
+  const lang = setLang(resolveLang(langSetting(), navigator.languages?.length ? navigator.languages : [navigator.language]));
+  setDisplayWords({ yes: t('word.yes'), no: t('word.no'), otherwise: t('word.otherwise') });
+  applyDom(document);
+  document.title = t('app.title');
+  $('appTitleMeta')?.setAttribute('content', t('app.name'));
+  // 安装到主屏幕时用的名字：网页清单按语言分三份
+  $('manifestLink')?.setAttribute('href', lang === 'zh' ? '/manifest.webmanifest' : `/manifest-${lang}.webmanifest`);
+  document.documentElement.classList.remove('i18n-pending');
+  return lang;
+}
+
+// 在设置里换了语言：页面上已经显示的东西也换成新语言（模型写的内容除外）
+function relocalize() {
+  applyLang();
+  renderExampleChips();
+  markExample(app.example?.id || null);
+  setMode(app.mode);
+  updatePrivacy(app.health);
+  for (const [name, st] of Object.entries(app.steps)) setStep(name, st.status, st.meta);
+  if (app.lastError && !$('errorBox').hidden) showError(app.lastError);
+  if (app.source === 'example' && app.example) {
+    const ex = examplesFor(getLang()).find((e) => e.id === app.example.id);
+    if (ex) loadExample(ex);
+  } else if (app.analysis) {
+    if (app.analysis.category) $('figCategory').textContent = categoryText(app.analysis.category);
+    if (!app.analysis.layout) $('layoutText').innerHTML = `<span class="muted">${esc(t('card.none'))}</span>`;
+    if (!solves.running) $('solveBtn').textContent = t(app.solveKey);
+    if (app.ocrQuality) showOcrWarning(app.ocrQuality);
+    // 模型写的说明该显示哪个版本：中文界面或关了翻译显示原文；其它语言用翻好的版本，还没翻过的现在翻（不影响图形）
+    const want = getLang() === 'zh' || !translateEnabled() ? 'zh' : getLang();
+    if (app.original && want !== app.shownLang) {
+      if (want === 'zh') showVersion(null, 'zh');
+      else if (app.translated[want]) { showVersion(app.translated[want], want); setStep('translate', app.translated[want].step.status, app.translated[want].step.meta); }
+      else { drawFigure(app.commands); translateLater(); }
+    } else drawFigure(app.commands);
+  }
+  updateTranslateStep();
+  if ($('figTitle').dataset.default) $('figTitle').textContent = t('card.figure');
+  checkHealth();
+}
 
 // 模型在哪里运行：
 //   默认：连接服务端（网页版同源；手机 App 里填写电脑上服务的地址）
@@ -66,7 +133,19 @@ const runs = new RunController({ onRunningChange: (on) => setRunning(on) });
 const solves = new RunController({ onRunningChange: (on) => setSolving(on) });
 
 // ====================== 初始化 ======================
+// 翻译模型写的说明（第二档多语言）：设置里可以关；中文界面不需要。
+// 没设置过时默认打开，只有“手机上的本机模型 + 日文界面”默认关：手机上 2B 原模型的日文译文常用错词、中日混杂
+// （开发集和过去问开发集共 20 道题逐条核对过，见 eval/LOG.md），日文读者看模型写的中文原文反而不容易误解。
+function translateDefault() { return api.kind === 'device' && getLang() === 'ja' ? 'off' : 'on'; }
+function translateEnabled() { return (store.get('translateOutput') || translateDefault()) !== 'off'; }
+function updateTranslateStep() {
+  const el = document.querySelector('.step[data-step="translate"]');
+  if (el) el.hidden = getLang() === 'zh' || !translateEnabled() || !app.steps.translate || app.steps.translate.status === 'skip';
+}
+
 function init() {
+  applyLang();
+  updatePrivacy(null);
   app.editor = new ImageEditor($('imgCanvas'), { onChange: updatePhotoUI });
 
   document.querySelectorAll('.seg-btn').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
@@ -106,6 +185,7 @@ function init() {
   ta.addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') runFromInput(); });
 
   buildExamples();
+  $('figTitle').dataset.default = '1';
   $('editBtn').addEventListener('click', () => toggleEdit(true));
   $('cancelEditBtn').addEventListener('click', () => toggleEdit(false));
   $('reanalyzeBtn').addEventListener('click', () => {
@@ -138,6 +218,26 @@ function init() {
     if (app.commands.length) drawFigure(app.commands);
   }, 250));
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (app.commands.length) drawFigure(app.commands); });
+
+  // 动效（规范 docs/ui-motion.md）：卡片淡入播完就去掉标记（见 reveal）
+  document.addEventListener('animationend', (e) => { if (e.animationName === 'mv-fade') e.target.classList.remove('is-entering'); });
+  // iOS 上，页面里没有 touchstart 监听时，按钮按下的 :active 样式不出现（Apple《Safari Web Content Guide》：
+  // :active 只在元素或它的上层有 touch 事件监听时才触发），按下的反馈就看不到。空的被动监听不拦滚动。真机上还没验过。
+  document.addEventListener('touchstart', () => {}, { passive: true });
+}
+
+// 系统设置里打开了“减少动态效果”（iOS：设置 → 辅助功能 → 动态效果 → 减弱动态效果）。每次用的时候现查，设置改了马上跟着变
+function reduceMotion() {
+  return matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+// 卡片、进度出现：只在从隐藏变成显示的那一下淡入 150 ms，不上滑（规范 4.5；动画在 styles.css 的 .is-entering）。
+// 已经显示的不再播；中途又被隐藏的，下次显示时从头播（display: none 会取消正在播的动画）。减少动态效果时直接出现
+function reveal(id) {
+  const el = $(id);
+  if (!el.hidden) return;
+  if (!reduceMotion()) el.classList.add('is-entering');
+  el.hidden = false;
 }
 
 // PWA：只有在安全环境（https 或 localhost）下浏览器才允许注册；打包进 App 时由 App 自己负责离线，不需要它
@@ -169,13 +269,13 @@ function throttle(fn, ms) {
 function updatePrivacy(h) {
   const el = document.querySelector('.privacy');
   if (api.kind === 'device') {
-    el.textContent = '模型在这台设备上运行：图片和题目不会离开这台设备。';
+    el.textContent = t('privacy.device');
     el.classList.remove('warn');
   } else if (h && h.local === false) {
-    el.innerHTML = `注意：当前配置的模型服务位于 <b>${esc(h.endpointHost || '其他机器')}</b>，图片和题目会发送到那台机器处理。`;
+    el.innerHTML = t('privacy.remote', { host: esc(h.endpointHost || t('privacy.otherMachine')) });
     el.classList.add('warn');
   } else {
-    el.textContent = '默认配置下全部在本机运行：图片和题目只发送给运行本项目的电脑上的本地模型，不会上传到云端。';
+    el.textContent = t('privacy.default');
     el.classList.remove('warn');
   }
 }
@@ -183,12 +283,12 @@ function updatePrivacy(h) {
 async function checkHealth() {
   let h;
   if (needsServer()) {
-    h = { connected: false, models: [], error: '请先在“设置”里填写电脑上服务的地址。', needsServer: true };
+    h = { connected: false, models: [], error: t('health.needServer'), needsServer: true };
   } else {
     try {
       h = await api.health();
     } catch (e) {
-      h = { connected: false, models: [], error: e.message, serverDown: true };
+      h = { connected: false, models: [], error: errorText(e), serverDown: true };
     }
   }
   app.health = h;
@@ -198,9 +298,12 @@ async function checkHealth() {
   const banner = $('banner');
   if (!h.connected) {
     dot.className = 'dot bad';
-    sel.innerHTML = '<option>未连接本地模型</option>';
+    sel.innerHTML = `<option>${esc(t('model.notConnected'))}</option>`;
     sel.disabled = true;
-    banner.innerHTML = `<b>还没有连接到${h.serverDown || h.needsServer ? '服务' : '本地模型'}。</b>${esc(h.error || '')} 在此之前，可以先点击示例题查看可视化效果。 <a href="#" id="bannerHelp">${h.serverDown || h.needsServer ? '打开设置' : '查看安装步骤'}</a>`;
+    const toServer = h.serverDown || h.needsServer;
+    // 服务端、手机插件给出的原因带 errorKey 时按当前语言显示（中文界面显示原文）
+    const why = h.errorKey ? errorText({ message: h.error || '', key: h.errorKey, params: h.errorParams }) : (h.error || '');
+    banner.innerHTML = `${t(toServer ? 'banner.notConnectedServer' : 'banner.notConnectedModel')}${esc(why)} ${t('banner.tryExamples')} <a href="#" id="bannerHelp">${t(toServer ? 'banner.openSettings' : 'banner.installSteps')}</a>`;
     banner.hidden = false;
     $('bannerHelp')?.addEventListener('click', (e) => { e.preventDefault(); if (h.serverDown || h.needsServer) openSettings(); else openHelp('help'); });
     return;
@@ -210,13 +313,13 @@ async function checkHealth() {
   const saved = store.get('model');
   const names = h.models.map((m) => m.name);
   app.model = names.includes(saved) ? saved : h.defaultModel;
-  sel.innerHTML = h.models.map((m) => `<option value="${esc(m.name)}"${m.name === app.model ? ' selected' : ''}>${esc(m.name)}${m.vision ? '' : '（不支持图片）'}</option>`).join('');
-  sel.title = `本地模型（Ollama ${h.version || ''}）`;
+  sel.innerHTML = h.models.map((m) => `<option value="${esc(m.name)}"${m.name === app.model ? ' selected' : ''}>${esc(m.name)}${m.vision ? '' : esc(t('model.noVision'))}</option>`).join('');
+  sel.title = t('model.titleOllama', { version: h.version || '' });
   if (!h.models.length) {
-    banner.innerHTML = `<b>Ollama 已运行，但还没有下载模型。</b>请在终端运行 <code>ollama pull ${esc(h.configuredModel || 'qwen3.5:4b-q4_K_M')}</code>，完成后刷新页面。`;
+    banner.innerHTML = t('banner.noModels', { model: esc(h.configuredModel || 'qwen3.5:4b-q4_K_M') });
     banner.hidden = false;
   } else if (!h.models.some((m) => m.vision)) {
-    banner.innerHTML = '<b>当前的本地模型都不支持识别图片。</b>“输入题目”可以正常使用；要拍照识别，请下载支持视觉的模型，例如 <code>ollama pull qwen3.5:4b-q4_K_M</code>。';
+    banner.innerHTML = t('banner.noVision');
     banner.hidden = false;
   } else {
     banner.hidden = true;
@@ -234,7 +337,7 @@ function setMode(mode) {
   });
   $('photoPane').hidden = app.mode !== 'photo';
   $('textPane').hidden = app.mode !== 'text';
-  $('runBtn').textContent = app.mode === 'photo' ? '识别并可视化' : '分析并可视化';
+  $('runBtn').textContent = t(app.mode === 'photo' ? 'run.photo' : 'run.text');
   if (app.mode === 'photo') app.editor.draw();
 }
 
@@ -258,7 +361,7 @@ function updatePhotoUI() {
 const SYMBOLS = ['²', '³', '√', 'π', '≤', '≥', '≠', '±', '∠', '△', '⊥', '∥', '°', '∈', '∞', 'α', 'θ', '·'];
 function buildSymbols() {
   const box = $('symbols');
-  box.innerHTML = SYMBOLS.map((s) => `<button type="button" data-s="${s}">${s}</button>`).join('') + '<button type="button" data-s="$  $" title="插入 LaTeX 公式">$…$</button>';
+  box.innerHTML = SYMBOLS.map((s) => `<button type="button" data-s="${s}">${s}</button>`).join('') + `<button type="button" data-s="$  $" title="${esc(t('symbols.latex'))}" data-i18n-title="symbols.latex">$…$</button>`;
   box.addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;
@@ -309,11 +412,11 @@ async function openCamera() {
 // ====================== 流程 ======================
 function runFromInput() {
   if (app.mode === 'photo') {
-    if (!app.editor.hasImage) { showError(new Error('请先拍照或选择一张题目图片。')); return; }
+    if (!app.editor.hasImage) { showError(new Error(t('err.noImage'))); return; }
     start({ image: app.editor.toDataURL(1600, 0.9), hint: $('hint').value.trim() });
   } else {
     const text = $('textInput').value.trim();
-    if (!text) { showError(new Error('请先输入题目内容。')); $('textInput').focus(); return; }
+    if (!text) { showError(new Error(t('err.noText'))); $('textInput').focus(); return; }
     start({ text });
   }
 }
@@ -334,11 +437,13 @@ async function start({ image = null, text = '', hint = '', skipOcr = false }) {
   app.hint = hint;
   const needOcr = !!image && !skipOcr;
   $('empty').hidden = true;
-  $('progress').hidden = false;
+  reveal('progress');
   setStep('ocr', needOcr ? 'wait' : 'skip');
   setStep('analyze', 'wait');
   setStep('check', 'skip');
-  if (window.innerWidth < 900) $('results').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  setStep('translate', 'skip');
+  updateTranslateStep();
+  if (window.innerWidth < 900) $('results').scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth', block: 'start' });
   let failed = needOcr ? 'ocr' : 'analyze';
   try {
     let problem = text;
@@ -348,12 +453,18 @@ async function start({ image = null, text = '', hint = '', skipOcr = false }) {
     app.problem = problem;
     failed = 'analyze';
     await runAnalysis(run, problem, analysisImage(problem, image), hint, (step) => { failed = step; });
+    if (!run.alive() || !app.analysis) return;
+    // 作图、核对、修正都用模型写的中文完成；界面是日文、英文时，再把说明文字和图上的标签翻过去（失败也不影响图形）
+    app.original = { analysis: { ...app.analysis }, commands: app.commands.slice() };
+    app.translated = {};
+    app.shownLang = 'zh';
+    await translateShown(run);
   } catch (e) {
     if (!run.alive()) return; // 已被新任务取代
     if (run.signal.aborted) {
-      setStep(failed, 'error', '已停止');
+      setStep(failed, 'error', () => t('step.stopped'));
     } else {
-      setStep(failed, 'error', '失败');
+      setStep(failed, 'error', () => t('step.failed'));
       showError(e);
     }
   } finally {
@@ -368,18 +479,20 @@ function analysisImage(problem, image) {
   return image && tooLittleText(problem) ? image : null;
 }
 
+// meta 可以是文字，也可以是返回文字的函数：步骤结束后的说明写成函数，换界面语言时按新语言重写
 function setStep(name, status, meta = '') {
   const el = document.querySelector(`.step[data-step="${name}"]`);
   if (!el) return;
+  app.steps[name] = { status, meta };
   el.className = `step ${status === 'wait' ? '' : status}`;
-  el.querySelector('.meta').textContent = meta;
+  el.querySelector('.meta').textContent = typeof meta === 'function' ? meta() : meta;
 }
 
 // 步骤计时器：stop() 可以重复调用；任务被取代后自动停止，不会一直在后台刷新
 function ticker(step, run) {
   const t0 = performance.now();
   let extra = '', secs = null;
-  const show = () => setStep(step, 'active', `${((performance.now() - t0) / 1000).toFixed(1)} 秒${extra}`);
+  const show = () => setStep(step, 'active', `${t('unit.seconds', { s: ((performance.now() - t0) / 1000).toFixed(1) })}${extra}`);
   const id = setInterval(() => { if (run.alive()) show(); else stop(); }, 200);
   function stop() {
     if (secs === null) { clearInterval(id); secs = (performance.now() - t0) / 1000; }
@@ -402,7 +515,7 @@ async function recognize(run, image, hint) {
     if (run.alive() && q.needsRetry) {
       let again = '';
       try {
-        again = await recognizeOnce(run, image, ocrRetryHintFor(q.reasons, hint), tk, '识别不完整，重新识别');
+        again = await recognizeOnce(run, image, ocrRetryHintFor(q.reasons, hint), tk, t('ocr.retrying'));
       } catch (e) {
         if (run.signal.aborted || !text) throw e; // 重试出错时，用第一次的结果
       }
@@ -416,10 +529,10 @@ async function recognize(run, image, hint) {
   }
   const secs = tk.stop();
   if (!run.alive()) return '';
-  if (!text) throw new Error('没有识别出题目内容。可以换一张更清晰的照片，或在图上框选题目区域后重试。');
+  if (!text) throw new Error(t('err.ocrEmpty'));
   showProblem(text);
   showOcrWarning(app.ocrQuality);
-  setStep('ocr', 'done', `${secs.toFixed(1)} 秒`);
+  setStep('ocr', 'done', () => t('unit.seconds', { s: secs.toFixed(1) }));
   return text;
 }
 
@@ -432,14 +545,14 @@ async function recognizeOnce(run, image, hint, tk, label = '') {
   const stopWithRun = () => ac.abort();
   if (run.signal.aborted) ac.abort();
   else run.signal.addEventListener('abort', stopWithRun, { once: true });
-  const watch = ocrRunawayWatch(() => { looped = true; tk.note([label, '输出跑偏，已停下'].filter(Boolean).join(' · ')); ac.abort(); });
+  const watch = ocrRunawayWatch(() => { looped = true; tk.note([label, t('ocr.runaway')].filter(Boolean).join(' · ')); ac.abort(); });
   try {
     await api.recognize({ image, hint, model: app.model }, ac.signal, (ev) => {
       if (ev.t === 'done') { recordPerf('ocr', ev.stats, { attempt: label ? 2 : 1 }); return; }
       if (!run.alive() || looped) return;
       if (ev.t !== 'delta') return;
       text += ev.v;
-      tk.note([label, `${text.length} 字`].filter(Boolean).join(' · '));
+      tk.note([label, t('ocr.chars', { n: text.length })].filter(Boolean).join(' · '));
       render();
       watch(text);
     });
@@ -463,18 +576,18 @@ async function runAnalysis(run, problem, image, hint, setFailed) {
     if (!run.alive()) return;
     const a = parsePartialJSON(latest);
     if (!a || typeof a !== 'object') return;
-    applyAnalysis(a, false);
+    applyAnalysis(fixAnalysisText(a), false); // 预览的说明文字和最终结果一样还原反斜杠（命令照旧）
     const cmds = completeCommands(a.commands);
     if (cmds.length !== shownCount && cmds.length) {
       shownCount = cmds.length;
-      tk.note(`已生成 ${cmds.length} 条作图命令`);
+      tk.note(t('analyze.cmds', { n: cmds.length }));
       drawFigure(cmds, { live: true });
     }
   }, 350);
   const progress = (note) => {
     if (!checkTk) { checkTk = ticker('check', run); setFailed('check'); }
-    const sum = best && best.total ? `题目条件 ${best.sat}/${best.total}` : best?.errors.length ? `${best.errors.length} 处命令出错` : '';
-    checkTk.note([sum, note].filter(Boolean).join('，'));
+    const sum = best && best.total ? t('progress.sum', { sat: best.sat, total: best.total }) : best?.errors.length ? t('progress.cmdErrors', { n: best.errors.length }) : '';
+    checkTk.note([sum, note].filter(Boolean).join(t('sep.comma')));
   };
   let res;
   try {
@@ -489,15 +602,17 @@ async function runAnalysis(run, problem, image, hint, setFailed) {
           if (ev.attempt === 1) {
             live.cancel();
             const secs = tk.stop();
-            const speed = ev.stats?.tokensPerSecond ? ` · ${Math.round(ev.stats.tokensPerSecond)} 字元/秒` : '';
-            setStep('analyze', ev.candidate ? 'done' : 'error', ev.candidate ? `${secs.toFixed(1)} 秒${speed}` : '输出格式不对');
+            const tps = ev.stats?.tokensPerSecond ? Math.round(ev.stats.tokensPerSecond) : 0;
+            setStep('analyze', ev.candidate ? 'done' : 'error', ev.candidate
+              ? () => `${t('unit.seconds', { s: secs.toFixed(1) })}${tps ? t('analyze.speed', { n: tps }) : ''}`
+              : () => t('analyze.badFormat'));
           }
         } else if (ev.type === 'best') {
           best = ev.candidate;
           showCandidate(best);
-        } else if (ev.type === 'repair-start') progress('正在请模型按核对结果修改');
+        } else if (ev.type === 'repair-start') progress(t('progress.repairing'));
         else if (ev.type === 'repair-done') recordPerf('repair', ev.stats);
-        else if (ev.type === 'analyze-start' && ev.attempt > 1) progress(`重新生成第 ${ev.attempt} 版`);
+        else if (ev.type === 'analyze-start' && ev.attempt > 1) progress(t('progress.regenerating', { n: ev.attempt }));
       },
     });
   } finally {
@@ -509,15 +624,78 @@ async function runAnalysis(run, problem, image, hint, setFailed) {
   const b = res.best;
   if (app.shown !== b) showCandidate(b);
   if (!b.total && !b.errors.length && res.calls === 1 && !b.added.length) return; // 没有可核对的条件，命令也没出错
-  const parts = [
-    b.total ? `题目条件 ${b.sat}/${b.total}` : '',
-    b.added.length ? `程序补画 ${b.added.length} 处` : '',
-    b.errors.length ? `${b.errors.length} 处命令出错` : '',
-    res.calls > 1 ? `共调用模型 ${res.calls} 次` : '',
-    checkTk ? `${checkTk.stop().toFixed(1)} 秒` : '',
-  ].filter(Boolean);
-  setStep('check', isPerfect(b) ? 'done' : 'warn', parts.join(' · ') + (isPerfect(b) ? '' : '，详情见图下方'));
+  const checkSecs = checkTk ? checkTk.stop() : null;
+  const summary = () => [
+    b.total ? t('progress.sum', { sat: b.sat, total: b.total }) : '',
+    b.added.length ? t('progress.added', { n: b.added.length }) : '',
+    b.errors.length ? t('progress.cmdErrors', { n: b.errors.length }) : '',
+    res.calls > 1 ? t('progress.calls', { n: res.calls }) : '',
+    checkSecs !== null ? t('unit.seconds', { s: checkSecs.toFixed(1) }) : '',
+  ].filter(Boolean).join(' · ') + (isPerfect(b) ? '' : t('progress.seeBelow'));
+  setStep('check', isPerfect(b) ? 'done' : 'warn', summary);
 }
+
+// ====================== 翻译模型写的说明（第二档多语言） ======================
+// 只换给人看的文字：title、knowns、goal、layout、insight 和图上的标签；命令和坐标不变，所以图形、核对结果都和原来一样。
+// 每一处译文都要保住原文的公式和数字（lib/translate.js 检查），不过关的那一处保留中文。
+async function translateShown(run, lang = getLang()) {
+  if (lang === 'zh' || !translateEnabled() || !app.original) return;
+  const req = buildTranslateRequest(app.original.analysis, app.original.commands);
+  if (req.empty) return; // 模型这次写的都不是中文（例如只有公式），不用翻
+  const tk = ticker('translate', run);
+  updateTranslateStep();
+  let text = '', failed = null;
+  try {
+    await api.translate({ payload: req.payload, lang, model: app.model }, run.signal, (ev) => {
+      if (ev.t === 'done') { recordPerf('translate', ev.stats); return; }
+      if (ev.t !== 'delta' || !run.alive()) return;
+      text += ev.v;
+      tk.note(t('ocr.chars', { n: text.length }));
+    });
+  } catch (e) {
+    failed = e;
+  }
+  const secs = tk.stop();
+  if (!run.alive()) return;
+  if (failed && run.signal.aborted) { setStep('translate', 'error', () => t('step.stopped')); return; }
+  let parsed = null;
+  if (!failed) parsed = parseTranslation(cleanText(text)); // 不是完整的 JSON 时为 null：全部保留中文
+  const out = applyTranslation(app.original.analysis, app.original.commands, req, parsed, lang);
+  const kept = out.report.fieldsKept.length + out.report.labelsKept;
+  const total = out.report.fields + out.report.labels;
+  // 进度里这一步的说明跟着这个语言版本走（换回这个语言时显示它自己的用时）
+  out.step = {
+    status: parsed && !kept ? 'done' : 'warn',
+    meta: () => [
+      t('unit.seconds', { s: secs.toFixed(1) }),
+      !parsed || kept >= total ? t('translate.failed') : kept ? t('translate.kept', { n: kept }) : '',
+    ].filter(Boolean).join(' · '),
+  };
+  if (parsed && kept < total) {
+    app.translated[lang] = out;
+    if (getLang() === lang) showVersion(out, lang);
+  }
+  setStep('translate', out.step.status, out.step.meta);
+}
+
+// 换语言后补翻（结果已经显示出来的时候）
+async function translateLater() {
+  const run = runs.begin();
+  try { await translateShown(run); } finally { runs.finish(run); }
+}
+
+// 显示某个语言版本的说明和标签；out 为 null 时显示模型写的中文原文
+function showVersion(out, lang) {
+  const src = out || app.original;
+  if (!src) return;
+  const keep = new Set(out ? out.report.fieldsKept : TRANSLATE_KEYS_ALL);
+  const solveKey = app.solveKey, solveDisabled = $('solveBtn').disabled;
+  applyAnalysis({ ...app.analysis, ...src.analysis, commands: src.commands }, true, (key) => (keep.has(key) ? 'zh-CN' : htmlLang(lang)));
+  setSolveLabel(solveKey); // 已经生成的解题思路不受影响
+  $('solveBtn').disabled = solveDisabled;
+  app.shownLang = out ? lang : 'zh';
+}
+const TRANSLATE_KEYS_ALL = ['title', 'goal', 'layout', 'insight', ...Array.from({ length: 20 }, (_, i) => `knowns[${i}]`)];
 
 // 显示一版作图结果（随时可能被更好的一版替换）
 function showCandidate(c) {
@@ -536,7 +714,7 @@ function completeCommands(cmds) {
 // ====================== 结果展示 ======================
 function resetResults() {
   solves.supersede();
-  $('solveBtn').textContent = '生成解题思路';
+  setSolveLabel('solve.generate');
   $('solveBtn').disabled = false;
   stopPlayers();
   app.view?.destroy();
@@ -547,6 +725,10 @@ function resetResults() {
   app.facts = [];
   app.added = [];
   app.ocrQuality = null;
+  app.lastError = null;
+  app.original = null;
+  app.translated = {};
+  app.shownLang = 'zh';
   for (const k of Object.keys(app.sceneState)) delete app.sceneState[k];
   ['problemCard', 'figureCard', 'analysisCard', 'commandsCard', 'solutionCard', 'errorBox'].forEach((id) => { $(id).hidden = true; });
   $('ocrWarn').hidden = true;
@@ -566,14 +748,18 @@ function resetResults() {
   $('cmdErrors').innerHTML = '';
   $('cmdText').value = '';
   $('figCategory').hidden = true;
-  $('figTitle').textContent = '图形';
+  $('figTitle').textContent = t('card.figure');
+  $('figTitle').dataset.default = '1';
+  for (const id of ['figTitle', 'knowns', 'goal', 'layoutText', 'insight']) $(id).removeAttribute('lang');
   toggleEdit(false);
 }
 
+// streaming：还在收。这时没闭合的公式先不显示，免得露出“$BC”这样的原文（规范 4.4）；收完再调一次（streaming = false）照原文显示
 function showProblem(text, streaming = false) {
-  $('problemCard').hidden = false;
+  reveal('problemCard');
   const v = $('problemView');
-  v.innerHTML = text ? renderMarkdown(text) : '<span class="muted">正在识别…</span>';
+  const shown = streaming ? holdOpenMath(text) : text;
+  v.innerHTML = shown ? renderMarkdown(shown) : `<span class="muted" data-i18n="ocr.reading">${esc(t('ocr.reading'))}</span>`;
   v.classList.toggle('streaming', streaming);
   $('editBtn').hidden = streaming;
   $('ocrWarn').hidden = true;
@@ -591,9 +777,10 @@ function toggleEdit(on) {
 
 function showError(e) {
   const box = $('errorBox');
-  let html = esc(e.message || String(e));
-  if (e.code === 'model_missing') html += '<br>下载完成后刷新页面即可。';
-  if (e.code === 'unreachable') html += '<br><a href="#" data-help>查看安装步骤</a>';
+  app.lastError = e;
+  let html = esc(errorText(e));
+  if (e.code === 'model_missing') html += `<br>${esc(t('err.afterDownload'))}`;
+  if (e.code === 'unreachable') html += `<br><a href="#" data-help>${esc(t('banner.installSteps'))}</a>`;
   box.innerHTML = html.replace(/ollama pull (\S+)/, 'ollama pull <code>$1</code>');
   box.hidden = false;
   box.querySelector('[data-help]')?.addEventListener('click', (ev) => { ev.preventDefault(); openHelp('help'); });
@@ -606,13 +793,11 @@ function showOcrWarning(q) {
   if (!el) return;
   if (!q) { el.hidden = true; el.textContent = ''; return; }
   const msgs = [];
-  if (q.tooLittle) msgs.push('识别出的文字很少，建议换一张更清晰的照片，或点“修改”补全。');
-  else if (q.incomplete) msgs.push('识别结果可能在公式中间断了，建议点“修改”检查补全。');
+  if (q.tooLittle) msgs.push(t('ocrWarn.tooLittle'));
+  else if (q.incomplete) msgs.push(t('ocrWarn.incomplete'));
   // 只有按日文检查时才会判成被翻译（选了“日文”，或“自动”且上一道是日文题），这时已经自动重新识别过一次
-  if (q.likelyTranslated) msgs.push(q.langSetting === 'ja'
-    ? '识别结果看起来被译成了中文，自动重新识别后仍然这样。建议点“修改”对照原题，或者重新拍一张。'
-    : '识别结果里没有假名。如果原题是日文，可能被译成了中文，建议点“修改”对照原题；如果是中文题，可以忽略这条提醒。');
-  if (q.figureMissing) msgs.push('题目里提到了图形，但识别结果没有图形描述；可以点“修改”补充，或重新识别。');
+  if (q.likelyTranslated) msgs.push(t(q.langSetting === 'ja' ? 'ocrWarn.translatedJa' : 'ocrWarn.translatedAuto'));
+  if (q.figureMissing) msgs.push(t('ocrWarn.figureMissing'));
   el.hidden = !msgs.length;
   el.textContent = msgs.join(' ');
 }
@@ -620,7 +805,7 @@ function showOcrWarning(q) {
 // ====================== 性能数据 ======================
 // 手机上到底慢在“加载 / 预填 / 生成”哪一段，只靠猜会改错地方。这里记录每次请求的分阶段耗时，
 // 在设置里显示最近 12 次；手机原生端和服务端的 stats 字段都兼容。
-const PERF_LABEL = { ocr: '识别', analyze: '分析', repair: '修正' };
+const PERF_LABEL = { ocr: 'perf.ocr', analyze: 'perf.analyze', repair: 'perf.repair', translate: 'perf.translate' };
 function recordPerf(kind, stats, extra = {}) {
   if (!stats || typeof stats !== 'object') return;
   app.perf.unshift({ kind, at: Date.now(), ...extra, ...stats });
@@ -631,7 +816,7 @@ function renderPerf() {
   const box = $('perfBody');
   if (!box) return;
   if (!app.perf.length) {
-    box.textContent = '还没有数据。做一次识别或分析后，这里会显示加载、预填、生成各花了多久。';
+    box.textContent = t('perf.empty');
     return;
   }
   const rows = app.perf.map((p) => {
@@ -640,30 +825,36 @@ function renderPerf() {
       : Number.isFinite(p.seconds) ? p.seconds
         : sub.length ? sub.reduce((a, b) => a + b, 0) : NaN;
     const io = `${Number.isFinite(p.promptTokens) ? p.promptTokens : '—'} / ${Number.isFinite(p.outputTokens) ? p.outputTokens : '—'}`;
-    const label = `${PERF_LABEL[p.kind] || esc(p.kind)}${p.attempt > 1 ? `#${p.attempt}` : ''}`;
+    const label = `${PERF_LABEL[p.kind] ? esc(t(PERF_LABEL[p.kind])) : esc(p.kind)}${p.attempt > 1 ? `#${p.attempt}` : ''}`;
     return `<tr><td>${label}</td><td>${fmtPerf(p.loadSeconds, 's')}</td><td>${fmtPerf(p.promptSeconds, 's')}</td><td>${fmtPerf(p.generateSeconds, 's')}</td><td>${io}</td><td>${Number.isFinite(p.cachedTokens) ? p.cachedTokens : '—'}</td><td>${fmtPerf(total, 's')}</td></tr>`;
   }).join('');
-  box.innerHTML = `<table class="perf-table"><thead><tr><th>请求</th><th>加载</th><th>预填</th><th>生成</th><th>输入/输出</th><th>缓存</th><th>总耗时</th></tr></thead><tbody>${rows}</tbody></table>`;
+  const head = ['perf.request', 'perf.load', 'perf.prompt', 'perf.generate', 'perf.io', 'perf.cached', 'perf.total'].map((k) => `<th>${esc(t(k))}</th>`).join('');
+  box.innerHTML = `<table class="perf-table"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table>`;
 }
 
-function applyAnalysis(a, final) {
-  $('figureCard').hidden = false;
-  if (a.title) $('figTitle').textContent = a.title;
-  if (a.category) { $('figCategory').textContent = a.category; $('figCategory').hidden = false; }
+// fieldLang(key)：每个字段用哪种语言的字体显示（key 是 title、goal、layout、insight、knowns[i]）。
+// 不传时：示例题按界面语言写好；模型写的是中文（日文界面里也用中文字体）
+function applyAnalysis(a, final, fieldLang = null) {
+  reveal('figureCard');
+  const langOf = fieldLang || (() => (app.source === 'example' ? htmlLang() : 'zh-CN'));
+  for (const [id, key] of [['figTitle', 'title'], ['goal', 'goal'], ['layoutText', 'layout'], ['insight', 'insight']]) $(id).setAttribute('lang', langOf(key));
+  $('knowns').setAttribute('lang', langOf('knowns[0]'));
+  if (a.title) { $('figTitle').textContent = a.title; delete $('figTitle').dataset.default; }
+  if (a.category) { $('figCategory').textContent = categoryText(a.category); $('figCategory').hidden = false; }
   if (Array.isArray(a.knowns) && a.knowns.length || a.goal) {
-    $('analysisCard').hidden = false;
-    $('knowns').innerHTML = (a.knowns || []).map((k) => `<li>${renderInline(k)}</li>`).join('');
+    reveal('analysisCard');
+    $('knowns').innerHTML = (a.knowns || []).map((k, i) => `<li lang="${langOf(`knowns[${i}]`)}">${renderInline(k)}</li>`).join('');
     $('goal').innerHTML = renderInline(a.goal || '');
   }
-  $('layoutText').innerHTML = a.layout ? renderMarkdown(a.layout) : '<span class="muted">（无）</span>';
+  $('layoutText').innerHTML = a.layout ? renderMarkdown(a.layout) : `<span class="muted">${esc(t('card.none'))}</span>`;
   if (a.insight) { $('insight').hidden = false; $('insight').innerHTML = renderMarkdown(a.insight); }
   if (final) {
     app.analysis = a;
-    $('commandsCard').hidden = false;
+    reveal('commandsCard');
     $('cmdText').value = (a.commands || []).join('\n');
     drawFigure(a.commands || []);
-    $('solutionCard').hidden = false;
-    $('solveBtn').textContent = app.source === 'example' ? '查看解题思路' : '生成解题思路';
+    reveal('solutionCard');
+    setSolveLabel(app.source === 'example' ? 'solve.show' : 'solve.generate');
     $('solveBtn').disabled = false;
   }
 }
@@ -728,11 +919,11 @@ function drawFigure(commands, { live = false } = {}) {
     buildSliders(scene);
     showFormulas(scene);
     if (!live) showFacts(scene);
-    $('figTip').textContent = scene.sliders().length ? '拖动滑块，表格里的数值会跟着变化。' : '';
+    $('figTip').textContent = scene.sliders().length ? t('tip.tableSliders') : '';
     return;
   }
   if (!drawable.length) {
-    box.innerHTML = `<div class="placeholder">${live ? '正在生成图形…' : '这道题没有生成可以画的图形。可以在下方“作图命令”里手动补充。'}</div>`;
+    box.innerHTML = `<div class="placeholder">${esc(t(live ? 'fig.generating' : 'fig.nothing'))}</div>`;
     $('sliders').innerHTML = '';
     $('figTools').innerHTML = '';
     return;
@@ -742,7 +933,7 @@ function drawFigure(commands, { live = false } = {}) {
     app.view = scene.mode === '3d' ? render3d(box, scene, opts) : render2d(box, scene, opts);
   } catch (e) {
     console.error(e);
-    box.innerHTML = `<div class="placeholder">绘图出错：${esc(e.message)}</div>`;
+    box.innerHTML = `<div class="placeholder">${esc(t('fig.error', { msg: e.message }))}</div>`;
     return;
   }
   buildTools(scene);
@@ -752,8 +943,8 @@ function drawFigure(commands, { live = false } = {}) {
   const hasDrag = scene.objects.some((o) => (o.role === 'free' || o.role === 'glider') && !o.tags.has('fixed') && !o.tags.has('hidden'));
   const touch = matchMedia('(pointer: coarse)').matches;
   $('figTip').textContent = scene.mode === '3d'
-    ? (touch ? '单指拖动旋转，双指捏合缩放，双击回到默认视角。' : '按住拖动可以旋转，滚轮缩放，双击回到默认视角。')
-    : `${hasDrag ? '蓝色的点可以拖动；' : ''}${touch ? '双指捏合缩放、双指拖动平移。' : '滚轮缩放，按住空白处拖动可以平移。'}`;
+    ? t(touch ? 'tip.3dTouch' : 'tip.3dMouse')
+    : `${hasDrag ? t('tip.drag') : ''}${t(touch ? 'tip.2dTouch' : 'tip.2dMouse')}`;
 }
 
 // “程序理解的公式”：把函数、方程按程序实际的解析结果显示出来，方便核对（例如 1/2x 被理解为 ½x）
@@ -762,7 +953,7 @@ function showFormulas(scene) {
   const list = scene.objects.filter((o) => o.tex && !o.tags.has('hidden')).slice(0, 8);
   box.hidden = !list.length;
   box.innerHTML = list.length
-    ? `<span class="formulas-title">程序理解的公式</span>${list.map((o) => `<span class="formula">${renderInline(`$${o.tex}$`)}</span>`).join('')}`
+    ? `<span class="formulas-title">${esc(t('formulas.title'))}</span>${list.map((o) => `<span class="formula">${renderInline(`$${o.tex}$`)}</span>`).join('')}`
     : '';
 }
 
@@ -775,12 +966,14 @@ function showFacts(scene) {
   const items = v.results.map((r) => {
     const cls = r.ok === true ? 'ok' : r.ok === false ? 'bad' : 'na';
     const mark = r.ok === true ? '✓' : r.ok === false ? '✗' : '–';
-    const detail = r.ok === false ? `<span class="fact-detail">${esc(r.detail)}</span>` : r.ok === null ? `<span class="fact-detail">无法核对：${esc(r.detail)}</span>` : '';
-    return `<li class="${cls}"><span class="fact-mark">${mark}</span><span>${esc(r.fact.desc)}</span>${detail}</li>`;
+    // 中文界面显示核对结果的原文（和发给模型的一样）；其它语言按结果附带的 [键, 参数] 显示
+    const text = say('check', r.ui, r.detail);
+    const detail = r.ok === false ? `<span class="fact-detail">${esc(text)}</span>` : r.ok === null ? `<span class="fact-detail">${esc(t('facts.na', { detail: text }))}</span>` : '';
+    return `<li class="${cls}"><span class="fact-mark">${mark}</span><span>${esc(factText(r.fact))}</span>${detail}</li>`;
   }).join('');
-  const added = app.added?.length ? `<p class="facts-added">题目里写明、模型没有画对的部分，已由程序按题目补画：${app.added.map((x) => esc(x.desc)).join('；')}</p>` : '';
+  const added = app.added?.length ? `<p class="facts-added">${esc(t('facts.added', { list: app.added.map((x) => addedText(x)).join(t('sep.semicolon')) }))}</p>` : '';
   const allOk = v.sat === v.total;
-  box.innerHTML = `<details${allOk ? '' : ' open'}><summary>核对题目条件 <b>${v.sat}/${v.total}</b> <span class="${allOk ? 'all-ok' : 'some-bad'}">${allOk ? '全部满足' : `${v.total - v.sat} 条不满足，可以在“作图命令”里修改`}</span></summary><ul>${items}</ul></details>${added}`;
+  box.innerHTML = `<details${allOk ? '' : ' open'}><summary>${esc(t('step.check'))} <b>${v.sat}/${v.total}</b> <span class="${allOk ? 'all-ok' : 'some-bad'}">${esc(allOk ? t('facts.allOk') : t('facts.someBad', { n: v.total - v.sat }))}</span></summary><ul>${items}</ul></details>${added}`;
   box.hidden = false;
 }
 
@@ -797,15 +990,15 @@ function buildTools(scene) {
   };
   box.innerHTML = '';
   if (scene.mode === '3d') {
-    btn('正视', '正视图（从前往后看）', () => app.view.setView('front'));
-    btn('侧视', '侧视图（从左往右看）', () => app.view.setView('side'));
-    btn('俯视', '俯视图（从上往下看）', () => app.view.setView('top'));
-    btn('自动旋转', '自动旋转', (b) => b.classList.toggle('on', app.view.toggleSpin()));
+    btn(t('tool.front'), t('tool.frontTitle'), () => app.view.setView('front'));
+    btn(t('tool.side'), t('tool.sideTitle'), () => app.view.setView('side'));
+    btn(t('tool.top'), t('tool.topTitle'), () => app.view.setView('top'));
+    btn(t('tool.spin'), t('tool.spin'), (b) => b.classList.toggle('on', app.view.toggleSpin()));
   } else {
-    btn('放大', '放大', () => app.view.zoom(1.2));
-    btn('缩小', '缩小', () => app.view.zoom(1 / 1.2));
+    btn(t('tool.zoomIn'), t('tool.zoomIn'), () => app.view.zoom(1.2));
+    btn(t('tool.zoomOut'), t('tool.zoomOut'), () => app.view.zoom(1 / 1.2));
   }
-  btn('复位', '恢复初始的图形和视角', () => {
+  btn(t('tool.reset'), t('tool.resetTitle'), () => {
     for (const k of Object.keys(app.sceneState)) delete app.sceneState[k];
     drawFigure(app.commands);
   });
@@ -827,7 +1020,7 @@ function buildSliders(scene) {
     row.innerHTML = `<label for="${id}">${o.labelText ? renderInline(o.labelText) : `<i>${esc(o.name)}</i>`}</label>
       <input id="${id}" type="range" min="${min}" max="${max}" step="${step}" value="${scene.values[o.name]}">
       <output>${sliderText(scene.values[o.name], step)}</output>
-      <button class="play" type="button" title="播放动画" aria-label="播放动画"><svg viewBox="0 0 16 16"><path d="M4 2.5v11l9-5.5z"/></svg></button>`;
+      <button class="play" type="button" title="${esc(t('slider.play'))}" aria-label="${esc(t('slider.play'))}"><svg viewBox="0 0 16 16"><path d="M4 2.5v11l9-5.5z"/></svg></button>`;
     const input = row.querySelector('input'), out = row.querySelector('output'), play = row.querySelector('.play');
     input.addEventListener('input', () => {
       app.sceneState[o.name] = Number(input.value);
@@ -878,7 +1071,8 @@ function stopPlayers() {
 }
 
 function showCmdErrors(errors) {
-  $('cmdErrors').innerHTML = errors.map((e) => `<li>第 ${e.line + 1} 行「${esc(e.src)}」：${esc(e.message)}</li>`).join('');
+  // 报错原文（中文）会原样发给模型修正；界面按当前语言显示（e.ui 是作图引擎附带的 [键, 参数]）
+  $('cmdErrors').innerHTML = errors.map((e) => `<li>${esc(t('cmdErr.line', { line: e.line + 1, src: e.src, msg: say('scene', e.ui, e.message) }))}</li>`).join('');
   if (errors.length && app.source === 'model') $('cmdDetails').open = true;
 }
 
@@ -886,19 +1080,23 @@ function applyCommandEdits() {
   const lines = $('cmdText').value.split('\n').map((s) => s.trim()).filter(Boolean);
   for (const k of Object.keys(app.sceneState)) delete app.sceneState[k];
   if (app.analysis) app.analysis.commands = lines;
+  if (app.original) { app.original.commands = lines; app.translated = {}; }
   app.added = [];
   $('figureCard').hidden = false;
   drawFigure(lines);
 }
 
 // ====================== 示例 ======================
+function renderExampleChips() {
+  $('exampleList').innerHTML = examplesFor(getLang()).map((e) => `<button class="chip" data-id="${e.id}">${esc(e.label)}</button>`).join('');
+}
+
 function buildExamples() {
-  const box = $('exampleList');
-  box.innerHTML = EXAMPLES.map((e) => `<button class="chip" data-id="${e.id}">${esc(e.label)}</button>`).join('');
-  box.addEventListener('click', (ev) => {
+  renderExampleChips();
+  $('exampleList').addEventListener('click', (ev) => {
     const b = ev.target.closest('.chip');
     if (!b) return;
-    loadExample(EXAMPLES.find((e) => e.id === b.dataset.id));
+    loadExample(examplesFor(getLang()).find((e) => e.id === b.dataset.id));
   });
 }
 
@@ -919,12 +1117,18 @@ function loadExample(ex) {
   $('progress').hidden = true;
   showProblem(ex.problem);
   applyAnalysis(JSON.parse(JSON.stringify(ex.analysis)), true);
-  if (window.innerWidth < 900) $('results').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (window.innerWidth < 900) $('results').scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth', block: 'start' });
 }
 
 // ====================== 解题思路 ======================
+// 按钮文字记成键，换界面语言时按新语言重写
+function setSolveLabel(key) {
+  app.solveKey = key;
+  $('solveBtn').textContent = t(key);
+}
+
 function setSolving(on) {
-  if (on) $('solveBtn').textContent = '停止生成';
+  if (on) $('solveBtn').textContent = t('solve.stop');
 }
 
 async function solve() {
@@ -932,20 +1136,24 @@ async function solve() {
   const btn = $('solveBtn');
   if (solves.running) { solves.stop(); return; } // 生成过程中再点一次 = 停止
   if (app.source === 'example' && app.example?.solution) {
+    out.setAttribute('lang', htmlLang());
     out.innerHTML = renderMarkdown(app.example.solution);
     btn.disabled = true;
     return;
   }
-  if (!app.health?.connected) { showError(Object.assign(new Error('还没有连接到本地模型，无法生成解题思路。'), { code: 'unreachable' })); return; }
+  if (!app.health?.connected) { showError(Object.assign(new Error(t('err.solveNoModel')), { code: 'unreachable' })); return; }
   const run = solves.begin();
   const think = $('thinking');
   let text = '', thoughts = '';
   out.innerHTML = '';
-  const render = throttle(() => { if (run.alive()) out.innerHTML = renderMarkdown(text); }, 150);
-  const note = (s) => `<p class="muted" style="font-size:12px;margin-top:10px">${s}</p>`;
+  // 和识别一样，还在收时没闭合的公式先不显示（规范 4.4）；收完以后照原文显示
+  const render = throttle(() => { if (run.alive()) out.innerHTML = renderMarkdown(holdOpenMath(text)); }, 150);
+  // 说明文字带上 data-i18n：换界面语言时跟着换（解答本身是模型按当时的语言写的，不变）
+  const note = (key) => `<p class="muted" style="font-size:12px;margin-top:10px" data-i18n="${key}">${esc(t(key))}</p>`;
   try {
     // 不把作图命令交给解题：模型自己算错的坐标（例如画错的交点）会被照抄进解答，只按题目本身解题
-    await api.solve({ text: app.problem, model: app.model }, run.signal, (ev) => {
+    // lang：解题思路按界面语言写（只有解题这样做；识别、分析、修正的提示词永远是中文，见 lib/i18n.js 开头）
+    await api.solve({ text: app.problem, model: app.model, lang: getLang() }, run.signal, (ev) => {
       if (!run.alive()) return;
       if (ev.t === 'think') {
         thoughts += ev.v;
@@ -960,23 +1168,25 @@ async function solve() {
     think.hidden = true;
     const answer = cleanText(text);
     if (answer) {
-      out.innerHTML = renderMarkdown(answer) + note('由本地模型生成，仅供参考，请注意核对。');
+      out.setAttribute('lang', htmlLang());
+      out.innerHTML = renderMarkdown(answer) + note('solve.note');
     } else {
       // 小模型偶尔只“思考”、一直没有给出解答：说明情况，并把思考过程放在折叠框里
-      out.innerHTML = `<p class="error-text">模型这次没有给出解答${thoughts ? '（只输出了思考过程）' : ''}，可以点“重新生成”再试。</p>`
-        + (thoughts ? `<details><summary class="muted">查看思考过程</summary><pre class="thinking-dump">${esc(thoughts.slice(-4000))}</pre></details>` : '');
+      const key = thoughts ? 'solve.emptyThoughts' : 'solve.empty';
+      out.innerHTML = `<p class="error-text" data-i18n="${key}">${esc(t(key))}</p>`
+        + (thoughts ? `<details><summary class="muted" data-i18n="solve.showThinking">${esc(t('solve.showThinking'))}</summary><pre class="thinking-dump">${esc(thoughts.slice(-4000))}</pre></details>` : '');
     }
-    btn.textContent = '重新生成';
+    setSolveLabel('solve.regenerate');
   } catch (e) {
     render.cancel();
     if (!run.alive()) return; // 已切换到别的题目
     think.hidden = true;
     if (run.signal.aborted) {
-      out.innerHTML = renderMarkdown(cleanText(text)) + note('已停止生成。');
-      btn.textContent = '重新生成';
+      out.innerHTML = renderMarkdown(cleanText(text)) + note('solve.stopped');
+      setSolveLabel('solve.regenerate');
     } else {
       showError(e);
-      btn.textContent = '生成解题思路';
+      setSolveLabel('solve.generate');
     }
   } finally {
     solves.finish(run);
@@ -987,8 +1197,8 @@ async function solve() {
 function engineHelp() {
   const native = !!window.Capacitor?.Plugins?.LocalModel;
   $('engineHelp').textContent = $('engineSelect').value === 'device'
-    ? (native ? '使用 App 内置的小模型，不需要电脑，也不需要联网。' : '当前不是手机 App：会直接调用这台电脑上的 Ollama 来模拟“本机模型”，用于调试。')
-    : '图片和题目发送给电脑上运行的服务处理。';
+    ? t(native ? 'engine.helpNative' : 'engine.helpDebug')
+    : t('engine.helpServer');
 }
 
 function openSettings() {
@@ -996,9 +1206,12 @@ function openSettings() {
   $('engineSelect').onchange = engineHelp;
   engineHelp();
   $('serverInput').value = api.kind === 'device' ? store.get('server', '') : api.baseUrl;
-  $('serverStatus').textContent = api.baseUrl ? `当前：${api.baseUrl}` : `当前：与页面相同（${location.origin}）`;
+  $('serverStatus').textContent = api.baseUrl ? t('server.current', { url: api.baseUrl }) : t('server.currentSame', { origin: location.origin });
   $('serverStatus').className = 'muted';
   $('ocrLangSelect').value = store.get('ocrLang', 'auto');
+  $('langSelect').value = langSetting();
+  $('translateSelect').value = translateEnabled() ? 'on' : 'off';
+  $('translateField').hidden = getLang() === 'zh'; // 中文界面不需要翻译
   renderPerf();
   $('settingsDialog').showModal();
 }
@@ -1007,16 +1220,18 @@ async function testServer() {
   const st = $('serverStatus');
   const candidate = createApi({ baseUrl: $('serverInput').value });
   st.className = 'muted';
-  st.textContent = '正在连接…';
+  st.textContent = t('server.testing');
   try {
     const h = await candidate.health();
     st.className = 'ok-text';
+    const warning = h.warningKey ? errorText({ message: h.warning, key: h.warningKey }) : h.warning;
+    const why = h.errorKey ? errorText({ message: h.error || '', key: h.errorKey, params: h.errorParams }) : (h.error || '');
     st.textContent = h.connected
-      ? `连接成功：${h.models.length} 个本地模型，默认 ${h.defaultModel}${h.warning ? `（${h.warning}）` : ''}`
-      : `已连上服务，但服务没有连上本地模型：${h.error || ''}`;
+      ? `${t('server.ok', { n: h.models.length, model: h.defaultModel })}${warning ? t('server.okWarn', { w: warning }) : ''}`
+      : t('server.noModel', { error: why });
   } catch (e) {
     st.className = 'error-text';
-    st.textContent = e.message;
+    st.textContent = errorText(e);
   }
 }
 
@@ -1026,61 +1241,21 @@ function saveSettings(e) {
   store.set('server', v);
   store.set('engine', $('engineSelect').value);
   store.set('ocrLang', $('ocrLangSelect').value);
+  const langChanged = $('langSelect').value !== langSetting();
+  const translateChanged = ($('translateSelect').value === 'on') !== translateEnabled();
+  store.set('lang', $('langSelect').value);
+  if (translateChanged) store.set('translateOutput', $('translateSelect').value); // 没动过就不存：默认值随运行位置和语言变
   api = makeApi();
   $('settingsDialog').close();
-  checkHealth();
+  if (langChanged || translateChanged) relocalize(); // 里面也会重新检查连接
+  else checkHealth();
 }
 
 // ====================== 帮助 ======================
-const HELP = `### 第一次使用
-1. 安装 [Ollama](https://ollama.com)（本地运行大模型的工具），打开它；
-2. 在终端下载识图模型（约 3.3 GB）：\`ollama pull qwen3.5:4b-q4_K_M\`
-3. 在项目目录运行 \`npm start\`，浏览器打开 http://localhost:3000
-
-### 怎么用
-- **拍照 / 图片**：拍照、选择图片、拖入图片或粘贴截图都可以。一张图有多道题时，在预览图上拖动框选要识别的那一道；照片是横的可以点“旋转”。
-- **输入题目**：直接输入或粘贴题目，公式可以用 x²、√、π 这些符号，也可以写 LaTeX。
-- 识别结果不对时，点题目右上角的“修改”，改好后“重新分析”。
-- 图形不理想时，可以在“作图命令”里直接修改，点“重新绘制”。
-
-### 核对题目条件
-程序会从题目文字里找出长度、角度、垂直、平行、中点、坐标、方程、不等式组等条件，画完后逐条核对，结果显示在图的下方。
-- 有命令出错或条件不满足时，会把具体问题发给模型修改一次；还不满足就重新生成（最多 3 版），保留最符合题意的一版。
-- 题目里写明的方程、不等式组、平行四边形的顶点，模型没画对时由程序直接按题目补画。
-- 核对只针对题目文字里明确写出的条件，“全部满足”不代表图形一定完美。
-
-### 手机拍照
-运行 \`npm run lan\`，手机连同一个 Wi-Fi，打开终端里显示的“手机访问”地址即可直接拍照上传。打包成手机 App 后，在右上角的“设置”里填写这个地址。
-
-### 模型在哪里运行
-右上角“设置”里可以选：**连接服务**（模型在电脑上运行，默认）或 **本机**（模型在这台设备上运行；在电脑浏览器里会直接调用 Ollama，打包成手机 App 后使用手机上的模型）。
-
-### 换模型
-右上角可以切换已下载的模型。电脑内存较大时可以换更大的模型（如 \`qwen3.5:9b\`），作图更准确，但速度会慢一些。
-
-### 题目语言
-识别出的文字太少、公式在中间断掉或整行重复时，会自动换一种说法再识别一次，并按质量选更好的一版；任何设置下都是这样。日文题还会检查是否被译成了中文：选“日文”时每道题都查，选“自动”时上一道是日文题才查。中文题选“自动”或“中文”即可。识别结果下面如果出现黄色提醒，可以先点题目右上角的“修改”检查。`;
-
-const SYNTAX = `每行一条命令，格式和 GeoGebra 类似。
-
-- **点**：\`A = (2, 3)\`、\`M = Midpoint(A, B)\`、\`H = Foot(P, Line(A, B))\`、\`P = Intersect(a, b, 1)\`、\`P = Point(c, (1, 2))\`（可拖动的动点）
-- **线**：\`Segment(A, B)\`、\`Line(A, B)\`、\`Ray(A, B)\`、\`Vector(A, B)\`、\`Perpendicular(P, l)\`、\`Parallel(P, l)\`、\`l: y = 2x + 1\`
-- **圆与曲线**：\`c = Circle(O, 2)\`、\`Arc(O, A, B)\`、\`f(x) = x^2 - 2x\`、\`g(x) = Function(x^2, 0, 2)\`、\`E: x^2/4 + y^2/3 = 1\`
-- **函数的关键点**（由程序计算）：\`Root(f, 1)\` 第 1 个零点、\`Extremum(f, 1)\` 第 1 个极值点、\`Vertex(f)\` 抛物线顶点、\`Intersect(f, xAxis, 1)\` 与 x 轴的交点
-- **二元函数**：\`f(x, y) = 2x + y\`，可以代入点求值 \`f(B)\`（例如线性规划的目标函数）
-- **多边形**：\`Polygon(A, B, C)\`
-- **标注**：\`Angle(B, A, C) "α"\`、\`Text("AB = {Distance(A, B)}", (1, 3))\`、\`Brace(A, B, "360 千米")\`
-- **表格**（概率、统计题）：\`Table(标题)\` 开始一个表格，\`Row(性别, 近视, 不近视)\` 每行一条（第一行是表头，文字不用加引号），\`Row(男生, 0.6*0.3, 0.6*0.7)\` 数值由程序计算，写了除号的显示成分数（如 \`1/8\`），含滑块参数时跟着变化
-- **参数**：\`a = Slider(-2, 4, 1)\`（最小值、最大值、初始值），右侧的播放按钮可以生成动画
-- **视图**：\`ShowAxes(false)\`、\`ZoomIn(xmin, ymin, xmax, ymax)\`
-- **立体**：\`A = (1, 0, 2)\`、\`Sphere(O, r)\`、\`Cylinder(A, B, r)\`、\`Cone(A, B, r)\`
-- **标记**（写在行尾）：\`#aux\` 辅助线、\`#hl\` 重点、\`#result\` 结论、\`#eq1\` \`#eq2\` 等长记号、\`#open\` 空心点、\`#fixed\` 不可拖动、\`#hidden\` 只计算不显示
-
-\`{ }\` 里的表达式会实时计算，例如 \`Text("面积 = {Area(Polygon(A, B, C))}", (0, 5))\`。`;
-
+// 使用说明、作图命令说明的正文在 lib/i18n/ 下（help.md、syntax.md），按界面语言显示
 function openHelp(kind) {
-  $('helpTitle').textContent = kind === 'syntax' ? '作图命令说明' : '使用说明';
-  $('helpBody').innerHTML = renderMarkdown(kind === 'syntax' ? SYNTAX : HELP).replace(/\[([^\]]+)\]\((https?:[^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+  $('helpTitle').textContent = t(kind === 'syntax' ? 'syntax.title' : 'help.title');
+  $('helpBody').innerHTML = renderMarkdown(t(kind === 'syntax' ? 'syntax.md' : 'help.md')).replace(/\[([^\]]+)\]\((https?:[^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
   $('helpDialog').showModal();
 }
 
