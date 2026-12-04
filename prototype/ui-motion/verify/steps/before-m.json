@@ -1,0 +1,64 @@
+{
+ "root": "../../../..",
+ "size": [
+  375,
+  812
+ ],
+ "raf": true,
+ "steps": [
+  {
+   "load": "http://127.0.0.1:3000/"
+  },
+  {
+   "wait": 1.2
+  },
+  {
+   "js": "localStorage.setItem('mv.lang', 'zh'); 'lang zh'"
+  },
+  {
+   "load": "http://127.0.0.1:3000/"
+  },
+  {
+   "wait": 1.2
+  },
+  {
+   "still": true
+  },
+  {
+   "snap": "before-m-empty"
+  },
+  {
+   "js": "document.querySelector('#exampleList .chip[data-id=\"isosceles\"]').click(); 'clicked'"
+  },
+  {
+   "wait": 0.8
+  },
+  {
+   "js": "document.getElementById('figureCard').scrollIntoView({block: 'start'}); window.scrollBy(0, -64); 'scrolled ' + Math.round(scrollY)"
+  },
+  {
+   "wait": 0.3
+  },
+  {
+   "js": "JSON.stringify({facts: (document.querySelector('#facts')||{}).textContent?.replace(/\\s+/g,' ').slice(0,40), svg: !!document.querySelector('#figure svg'), lang: document.documentElement.lang, w: innerWidth})"
+  },
+  {
+   "snap": "before-m-iso-result"
+  },
+  {
+   "js": "document.getElementById('solveBtn').click(); 'solve'"
+  },
+  {
+   "wait": 0.5
+  },
+  {
+   "js": "(() => { const els = [...document.querySelectorAll('#solution > p, #solution > ol > li, #solution > ul > li, #solution > h4')]; const el = els[2]; if (!el) return 'no step 2 of ' + els.length; window.scrollTo(0, el.getBoundingClientRect().top + scrollY - innerHeight * 0.4); const f = document.getElementById('figure').getBoundingClientRect(); return JSON.stringify({blocks: els.length, scrollY: Math.round(scrollY), figTop: Math.round(f.top), figBottom: Math.round(f.bottom), figInView: f.bottom > 0 && f.top < innerHeight}); })()"
+  },
+  {
+   "wait": 0.3
+  },
+  {
+   "snap": "before-m-iso-solution-step3"
+  }
+ ]
+}

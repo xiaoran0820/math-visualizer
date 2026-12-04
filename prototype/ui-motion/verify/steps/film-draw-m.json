@@ -1,0 +1,24 @@
+{
+ "root": "../../../..",
+ "size": [
+  375,
+  812
+ ],
+ "visible": true,
+ "steps": [
+  {
+   "load": "prototype/ui-motion/index.html?lang=zh"
+  },
+  {
+   "wait": 1.5
+  },
+  {
+   "js": "setTimeout(() => document.querySelector('#exampleList .chip[data-id=\"isosceles\"]').click(), 400); '0.4 s 后点「等腰三角形」'"
+  },
+  {
+   "film": "draw",
+   "every": 0,
+   "seconds": 4.6
+  }
+ ]
+}

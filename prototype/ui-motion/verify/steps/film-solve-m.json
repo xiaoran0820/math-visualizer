@@ -1,0 +1,36 @@
+{
+ "root": "../../../..",
+ "size": [
+  375,
+  812
+ ],
+ "visible": true,
+ "steps": [
+  {
+   "load": "prototype/ui-motion/index.html?ex=isosceles&lang=zh"
+  },
+  {
+   "wait": 3.5
+  },
+  {
+   "js": "document.getElementById('solveBtn').click(); '打开解题思路'"
+  },
+  {
+   "wait": 1.2
+  },
+  {
+   "js": "(() => { const c = document.querySelector('.solve-layout'); scrollTo(0, Math.max(0, scrollY + c.getBoundingClientRect().top - innerHeight * 0.45)); return '解题区顶边在屏幕 45% 处，scrollY ' + Math.round(scrollY); })()"
+  },
+  {
+   "wait": 0.8
+  },
+  {
+   "js": "(() => { const go = (i) => { const s = __proto.app.steps; if (!s[i]) return; const pin = document.querySelector('.solve-pin'); const line = (parseFloat(getComputedStyle(pin).top) || 56) + pin.offsetHeight + 24; const max = document.documentElement.scrollHeight - innerHeight; scrollTo({ top: Math.max(0, Math.min(max, scrollY + s[i].el.getBoundingClientRect().top - line + 4)), behavior: 'smooth' }); }; [[1, 600], [2, 2200], [3, 3800], [4, 5400], [1, 7000]].forEach(([i, t]) => setTimeout(() => go(i), t)); return '排好了 5 次滚动，共 ' + __proto.app.steps.length + ' 段'; })()"
+  },
+  {
+   "film": "solve",
+   "every": 0,
+   "seconds": 8.8
+  }
+ ]
+}

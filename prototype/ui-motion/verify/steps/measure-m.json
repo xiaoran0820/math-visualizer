@@ -1,0 +1,166 @@
+{
+ "root": "../../../..",
+ "size": [
+  375,
+  812
+ ],
+ "visible": true,
+ "steps": [
+  {
+   "load": "prototype/ui-motion/index.html?ex=isosceles&meter=1"
+  },
+  {
+   "wait": 0.4
+  },
+  {
+   "js": "JSON.stringify({vis: document.visibilityState, w: innerWidth})"
+  },
+  {
+   "wait": 3.0
+  },
+  {
+   "js": "JSON.stringify({vis: document.visibilityState, stats: __motion.stats.map(s => [s.name, s.ms, s.frames, s.refreshMs, s.dropped, s.dropped60, s.max, s.p95, s.hidden ? 'hidden' : 'vis', s.intervals.filter(x => x > 20).join('/') + ' @' + s.intervals.findIndex(x => x > 20)])})"
+  },
+  {
+   "js": "document.getElementById('solveBtn').click(); 'solve'"
+  },
+  {
+   "wait": 1.2
+  },
+  {
+   "js": "(() => { const s = __proto.app.steps; const i = 1; if (!s[i]) return 'no step ' + i; const el = s[i].el; const max = document.documentElement.scrollHeight - innerHeight; let lo = 0, hi = max; const diff = (y) => { window.scrollTo(0, y); const line = __proto.readingLine() ?? innerHeight * 0.4; return el.getBoundingClientRect().top - line; }; if (diff(max) > 0) { lo = hi = max; } else { for (let k = 0; k < 24; k++) { const mid = (lo + hi) / 2; if (diff(mid) <= 0) hi = mid; else lo = mid; } } window.scrollTo(0, Math.min(max, hi + 2)); __proto.updateActiveFromScroll(); return 'target ' + i + ' of ' + s.length + ', active ' + __proto.app.active + ', scrollY ' + Math.round(scrollY) + '/' + max; })()"
+  },
+  {
+   "wait": 1.0
+  },
+  {
+   "js": "(() => { const s = __proto.app.steps; const i = 2; if (!s[i]) return 'no step ' + i; const el = s[i].el; const max = document.documentElement.scrollHeight - innerHeight; let lo = 0, hi = max; const diff = (y) => { window.scrollTo(0, y); const line = __proto.readingLine() ?? innerHeight * 0.4; return el.getBoundingClientRect().top - line; }; if (diff(max) > 0) { lo = hi = max; } else { for (let k = 0; k < 24; k++) { const mid = (lo + hi) / 2; if (diff(mid) <= 0) hi = mid; else lo = mid; } } window.scrollTo(0, Math.min(max, hi + 2)); __proto.updateActiveFromScroll(); return 'target ' + i + ' of ' + s.length + ', active ' + __proto.app.active + ', scrollY ' + Math.round(scrollY) + '/' + max; })()"
+  },
+  {
+   "wait": 1.0
+  },
+  {
+   "js": "(() => { const s = __proto.app.steps; const i = 3; if (!s[i]) return 'no step ' + i; const el = s[i].el; const max = document.documentElement.scrollHeight - innerHeight; let lo = 0, hi = max; const diff = (y) => { window.scrollTo(0, y); const line = __proto.readingLine() ?? innerHeight * 0.4; return el.getBoundingClientRect().top - line; }; if (diff(max) > 0) { lo = hi = max; } else { for (let k = 0; k < 24; k++) { const mid = (lo + hi) / 2; if (diff(mid) <= 0) hi = mid; else lo = mid; } } window.scrollTo(0, Math.min(max, hi + 2)); __proto.updateActiveFromScroll(); return 'target ' + i + ' of ' + s.length + ', active ' + __proto.app.active + ', scrollY ' + Math.round(scrollY) + '/' + max; })()"
+  },
+  {
+   "wait": 1.0
+  },
+  {
+   "js": "(() => { const s = __proto.app.steps; const i = 4; if (!s[i]) return 'no step ' + i; const el = s[i].el; const max = document.documentElement.scrollHeight - innerHeight; let lo = 0, hi = max; const diff = (y) => { window.scrollTo(0, y); const line = __proto.readingLine() ?? innerHeight * 0.4; return el.getBoundingClientRect().top - line; }; if (diff(max) > 0) { lo = hi = max; } else { for (let k = 0; k < 24; k++) { const mid = (lo + hi) / 2; if (diff(mid) <= 0) hi = mid; else lo = mid; } } window.scrollTo(0, Math.min(max, hi + 2)); __proto.updateActiveFromScroll(); return 'target ' + i + ' of ' + s.length + ', active ' + __proto.app.active + ', scrollY ' + Math.round(scrollY) + '/' + max; })()"
+  },
+  {
+   "wait": 1.0
+  },
+  {
+   "js": "(() => { const s = __proto.app.steps; const i = 2; if (!s[i]) return 'no step ' + i; const el = s[i].el; const max = document.documentElement.scrollHeight - innerHeight; let lo = 0, hi = max; const diff = (y) => { window.scrollTo(0, y); const line = __proto.readingLine() ?? innerHeight * 0.4; return el.getBoundingClientRect().top - line; }; if (diff(max) > 0) { lo = hi = max; } else { for (let k = 0; k < 24; k++) { const mid = (lo + hi) / 2; if (diff(mid) <= 0) hi = mid; else lo = mid; } } window.scrollTo(0, Math.min(max, hi + 2)); __proto.updateActiveFromScroll(); return 'target ' + i + ' of ' + s.length + ', active ' + __proto.app.active + ', scrollY ' + Math.round(scrollY) + '/' + max; })()"
+  },
+  {
+   "wait": 1.0
+  },
+  {
+   "js": "(() => { const s = __proto.app.steps; const i = 0; if (!s[i]) return 'no step ' + i; const el = s[i].el; const max = document.documentElement.scrollHeight - innerHeight; let lo = 0, hi = max; const diff = (y) => { window.scrollTo(0, y); const line = __proto.readingLine() ?? innerHeight * 0.4; return el.getBoundingClientRect().top - line; }; if (diff(max) > 0) { lo = hi = max; } else { for (let k = 0; k < 24; k++) { const mid = (lo + hi) / 2; if (diff(mid) <= 0) hi = mid; else lo = mid; } } window.scrollTo(0, Math.min(max, hi + 2)); __proto.updateActiveFromScroll(); return 'target ' + i + ' of ' + s.length + ', active ' + __proto.app.active + ', scrollY ' + Math.round(scrollY) + '/' + max; })()"
+  },
+  {
+   "wait": 1.0
+  },
+  {
+   "js": "JSON.stringify({vis: document.visibilityState, stats: __motion.stats.map(s => [s.name, s.ms, s.frames, s.refreshMs, s.dropped, s.dropped60, s.max, s.p95, s.hidden ? 'hidden' : 'vis', s.intervals.filter(x => x > 20).join('/') + ' @' + s.intervals.findIndex(x => x > 20)])})"
+  },
+  {
+   "snap": "vm-iso-solution-visible"
+  },
+  {
+   "load": "prototype/ui-motion/index.html?demo=repair&meter=1"
+  },
+  {
+   "wait": 7.5
+  },
+  {
+   "js": "JSON.stringify({vis: document.visibilityState, stats: __motion.stats.map(s => [s.name, s.ms, s.frames, s.refreshMs, s.dropped, s.dropped60, s.max, s.p95, s.hidden ? 'hidden' : 'vis', s.intervals.filter(x => x > 20).join('/') + ' @' + s.intervals.findIndex(x => x > 20)])})"
+  },
+  {
+   "snap": "vm-repair-visible"
+  },
+  {
+   "load": "prototype/ui-motion/index.html?demo=stream&meter=1"
+  },
+  {
+   "wait": 11.0
+  },
+  {
+   "js": "JSON.stringify({vis: document.visibilityState, stats: __motion.stats.map(s => [s.name, s.ms, s.frames, s.refreshMs, s.dropped, s.dropped60, s.max, s.p95, s.hidden ? 'hidden' : 'vis', s.intervals.filter(x => x > 20).join('/') + ' @' + s.intervals.findIndex(x => x > 20)])})"
+  },
+  {
+   "snap": "vm-stream-visible"
+  },
+  {
+   "load": "prototype/ui-motion/index.html?ex=quadratic&solve=1&meter=1"
+  },
+  {
+   "wait": 2.5
+  },
+  {
+   "js": "(() => { const s = __proto.app.steps; const i = 1; if (!s[i]) return 'no step ' + i; const el = s[i].el; const max = document.documentElement.scrollHeight - innerHeight; let lo = 0, hi = max; const diff = (y) => { window.scrollTo(0, y); const line = __proto.readingLine() ?? innerHeight * 0.4; return el.getBoundingClientRect().top - line; }; if (diff(max) > 0) { lo = hi = max; } else { for (let k = 0; k < 24; k++) { const mid = (lo + hi) / 2; if (diff(mid) <= 0) hi = mid; else lo = mid; } } window.scrollTo(0, Math.min(max, hi + 2)); __proto.updateActiveFromScroll(); return 'target ' + i + ' of ' + s.length + ', active ' + __proto.app.active + ', scrollY ' + Math.round(scrollY) + '/' + max; })()"
+  },
+  {
+   "wait": 1.0
+  },
+  {
+   "js": "(() => { const s = __proto.app.steps; const i = 2; if (!s[i]) return 'no step ' + i; const el = s[i].el; const max = document.documentElement.scrollHeight - innerHeight; let lo = 0, hi = max; const diff = (y) => { window.scrollTo(0, y); const line = __proto.readingLine() ?? innerHeight * 0.4; return el.getBoundingClientRect().top - line; }; if (diff(max) > 0) { lo = hi = max; } else { for (let k = 0; k < 24; k++) { const mid = (lo + hi) / 2; if (diff(mid) <= 0) hi = mid; else lo = mid; } } window.scrollTo(0, Math.min(max, hi + 2)); __proto.updateActiveFromScroll(); return 'target ' + i + ' of ' + s.length + ', active ' + __proto.app.active + ', scrollY ' + Math.round(scrollY) + '/' + max; })()"
+  },
+  {
+   "wait": 1.0
+  },
+  {
+   "js": "(() => { const s = __proto.app.steps; const i = 3; if (!s[i]) return 'no step ' + i; const el = s[i].el; const max = document.documentElement.scrollHeight - innerHeight; let lo = 0, hi = max; const diff = (y) => { window.scrollTo(0, y); const line = __proto.readingLine() ?? innerHeight * 0.4; return el.getBoundingClientRect().top - line; }; if (diff(max) > 0) { lo = hi = max; } else { for (let k = 0; k < 24; k++) { const mid = (lo + hi) / 2; if (diff(mid) <= 0) hi = mid; else lo = mid; } } window.scrollTo(0, Math.min(max, hi + 2)); __proto.updateActiveFromScroll(); return 'target ' + i + ' of ' + s.length + ', active ' + __proto.app.active + ', scrollY ' + Math.round(scrollY) + '/' + max; })()"
+  },
+  {
+   "wait": 1.0
+  },
+  {
+   "js": "(() => { const s = __proto.app.steps; const i = 1; if (!s[i]) return 'no step ' + i; const el = s[i].el; const max = document.documentElement.scrollHeight - innerHeight; let lo = 0, hi = max; const diff = (y) => { window.scrollTo(0, y); const line = __proto.readingLine() ?? innerHeight * 0.4; return el.getBoundingClientRect().top - line; }; if (diff(max) > 0) { lo = hi = max; } else { for (let k = 0; k < 24; k++) { const mid = (lo + hi) / 2; if (diff(mid) <= 0) hi = mid; else lo = mid; } } window.scrollTo(0, Math.min(max, hi + 2)); __proto.updateActiveFromScroll(); return 'target ' + i + ' of ' + s.length + ', active ' + __proto.app.active + ', scrollY ' + Math.round(scrollY) + '/' + max; })()"
+  },
+  {
+   "wait": 1.0
+  },
+  {
+   "js": "JSON.stringify({vis: document.visibilityState, stats: __motion.stats.map(s => [s.name, s.ms, s.frames, s.refreshMs, s.dropped, s.dropped60, s.max, s.p95, s.hidden ? 'hidden' : 'vis', s.intervals.filter(x => x > 20).join('/') + ' @' + s.intervals.findIndex(x => x > 20)])})"
+  },
+  {
+   "load": "prototype/ui-motion/index.html?ex=cube&solve=1&meter=1"
+  },
+  {
+   "wait": 2.5
+  },
+  {
+   "js": "(() => { const s = __proto.app.steps; const i = 1; if (!s[i]) return 'no step ' + i; const el = s[i].el; const max = document.documentElement.scrollHeight - innerHeight; let lo = 0, hi = max; const diff = (y) => { window.scrollTo(0, y); const line = __proto.readingLine() ?? innerHeight * 0.4; return el.getBoundingClientRect().top - line; }; if (diff(max) > 0) { lo = hi = max; } else { for (let k = 0; k < 24; k++) { const mid = (lo + hi) / 2; if (diff(mid) <= 0) hi = mid; else lo = mid; } } window.scrollTo(0, Math.min(max, hi + 2)); __proto.updateActiveFromScroll(); return 'target ' + i + ' of ' + s.length + ', active ' + __proto.app.active + ', scrollY ' + Math.round(scrollY) + '/' + max; })()"
+  },
+  {
+   "wait": 1.0
+  },
+  {
+   "js": "(() => { const s = __proto.app.steps; const i = 2; if (!s[i]) return 'no step ' + i; const el = s[i].el; const max = document.documentElement.scrollHeight - innerHeight; let lo = 0, hi = max; const diff = (y) => { window.scrollTo(0, y); const line = __proto.readingLine() ?? innerHeight * 0.4; return el.getBoundingClientRect().top - line; }; if (diff(max) > 0) { lo = hi = max; } else { for (let k = 0; k < 24; k++) { const mid = (lo + hi) / 2; if (diff(mid) <= 0) hi = mid; else lo = mid; } } window.scrollTo(0, Math.min(max, hi + 2)); __proto.updateActiveFromScroll(); return 'target ' + i + ' of ' + s.length + ', active ' + __proto.app.active + ', scrollY ' + Math.round(scrollY) + '/' + max; })()"
+  },
+  {
+   "wait": 1.0
+  },
+  {
+   "js": "(() => { const s = __proto.app.steps; const i = 3; if (!s[i]) return 'no step ' + i; const el = s[i].el; const max = document.documentElement.scrollHeight - innerHeight; let lo = 0, hi = max; const diff = (y) => { window.scrollTo(0, y); const line = __proto.readingLine() ?? innerHeight * 0.4; return el.getBoundingClientRect().top - line; }; if (diff(max) > 0) { lo = hi = max; } else { for (let k = 0; k < 24; k++) { const mid = (lo + hi) / 2; if (diff(mid) <= 0) hi = mid; else lo = mid; } } window.scrollTo(0, Math.min(max, hi + 2)); __proto.updateActiveFromScroll(); return 'target ' + i + ' of ' + s.length + ', active ' + __proto.app.active + ', scrollY ' + Math.round(scrollY) + '/' + max; })()"
+  },
+  {
+   "wait": 1.0
+  },
+  {
+   "js": "JSON.stringify({vis: document.visibilityState, stats: __motion.stats.map(s => [s.name, s.ms, s.frames, s.refreshMs, s.dropped, s.dropped60, s.max, s.p95, s.hidden ? 'hidden' : 'vis', s.intervals.filter(x => x > 20).join('/') + ' @' + s.intervals.findIndex(x => x > 20)])})"
+  },
+  {
+   "load": "prototype/ui-motion/index.html?ex=isosceles&meter=1&reduce=1"
+  },
+  {
+   "wait": 2.0
+  },
+  {
+   "js": "JSON.stringify({vis: document.visibilityState, stats: __motion.stats.map(s => [s.name, s.ms, s.frames, s.refreshMs, s.dropped, s.dropped60, s.max, s.p95, s.hidden ? 'hidden' : 'vis', s.intervals.filter(x => x > 20).join('/') + ' @' + s.intervals.findIndex(x => x > 20)])})"
+  }
+ ]
+}

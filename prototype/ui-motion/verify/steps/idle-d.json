@@ -1,0 +1,64 @@
+{
+ "root": "../../../..",
+ "size": [
+  1280,
+  860
+ ],
+ "visible": true,
+ "steps": [
+  {
+   "load": "prototype/ui-motion/index.html?ex=isosceles&meter=1"
+  },
+  {
+   "wait": 3.0
+  },
+  {
+   "js": "__motion.begin('idle0'); 'begin'"
+  },
+  {
+   "wait": 2.0
+  },
+  {
+   "js": "__motion.end('idle0'); 'end'"
+  },
+  {
+   "js": "__motion.begin('idle1'); 'begin'"
+  },
+  {
+   "wait": 2.0
+  },
+  {
+   "js": "__motion.end('idle1'); 'end'"
+  },
+  {
+   "js": "JSON.stringify(__motion.stats.filter(s => s.name.startsWith('idle')).map(s => [s.name, s.ms, s.frames, s.refreshMs, s.dropped, s.max, s.p95, s.intervals.filter(x => x > 20).join('/')]))"
+  },
+  {
+   "js": "__motion.begin('idle2'); 'begin'"
+  },
+  {
+   "wait": 2.0
+  },
+  {
+   "js": "__motion.end('idle2'); 'end'"
+  },
+  {
+   "load": "prototype/ui-motion/index.html?meter=1"
+  },
+  {
+   "wait": 1.0
+  },
+  {
+   "js": "__motion.begin('idle-empty'); 'begin'"
+  },
+  {
+   "wait": 2.0
+  },
+  {
+   "js": "__motion.end('idle-empty'); 'end'"
+  },
+  {
+   "js": "JSON.stringify(__motion.stats.filter(s => s.name.startsWith('idle')).map(s => [s.name, s.ms, s.frames, s.refreshMs, s.dropped, s.max, s.p95, s.intervals.filter(x => x > 20).join('/')]))"
+  }
+ ]
+}

@@ -1,0 +1,109 @@
+{
+ "root": "../../../..",
+ "size": [
+  1280,
+  860
+ ],
+ "steps": [
+  {
+   "load": "prototype/ui-motion/index.html?ex=isosceles"
+  },
+  {
+   "wait": 0.1
+  },
+  {
+   "js": "__proto.settle()"
+  },
+  {
+   "wait": 0.15
+  },
+  {
+   "js": "__proto.settle()"
+  },
+  {
+   "wait": 0.15
+  },
+  {
+   "js": "__proto.settle()"
+  },
+  {
+   "wait": 0.15
+  },
+  {
+   "still": true
+  },
+  {
+   "js": "__proto.settle()"
+  },
+  {
+   "wait": 0.15
+  },
+  {
+   "snap": "dd01-iso-checked"
+  },
+  {
+   "js": "document.getElementById('solveBtn').click(); 'solve'"
+  },
+  {
+   "wait": 0.15
+  },
+  {
+   "js": "__proto.settle()"
+  },
+  {
+   "wait": 0.15
+  },
+  {
+   "js": "(() => { const s = __proto.app.steps; const i = 3; const el = s[i].el; const max = document.documentElement.scrollHeight - innerHeight; let lo = 0, hi = max; const diff = (y) => { window.scrollTo(0, y); const line = __proto.readingLine() ?? innerHeight * 0.4; return el.getBoundingClientRect().top - line; }; if (diff(max) > 0) { lo = hi = max; } else { for (let k = 0; k < 24; k++) { const mid = (lo + hi) / 2; if (diff(mid) <= 0) hi = mid; else lo = mid; } } window.scrollTo(0, Math.min(max, hi + 2)); __proto.updateActiveFromScroll(); return 'target ' + i + ' of ' + s.length + ', active ' + __proto.app.active + ', scrollY ' + Math.round(scrollY) + '/' + max; })()"
+  },
+  {
+   "js": "__proto.settle()"
+  },
+  {
+   "wait": 0.15
+  },
+  {
+   "js": "JSON.stringify({active: __proto.app.active, refs: document.getElementById('pinRefs')?.textContent, slider: [...document.querySelectorAll('#sliders output')].map(o => o.textContent), pinTop: Math.round(document.querySelector('.solve-pin')?.getBoundingClientRect().top ?? -1), line: Math.round(__proto.readingLine() ?? -1), errs: window.__errs || 0})"
+  },
+  {
+   "snap": "dd02-iso-solution-step4"
+  },
+  {
+   "load": "prototype/ui-motion/index.html?demo=repair"
+  },
+  {
+   "wait": 0.1
+  },
+  {
+   "js": "__proto.settle()"
+  },
+  {
+   "wait": 0.15
+  },
+  {
+   "js": "__proto.settle()"
+  },
+  {
+   "wait": 0.15
+  },
+  {
+   "js": "__proto.settle()"
+  },
+  {
+   "wait": 0.15
+  },
+  {
+   "still": true
+  },
+  {
+   "js": "__proto.settle()"
+  },
+  {
+   "wait": 0.15
+  },
+  {
+   "snap": "dd03-repair-fail"
+  }
+ ],
+ "raf": true
+}

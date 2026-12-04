@@ -1,0 +1,124 @@
+{
+ "root": "../../../..",
+ "size": [
+  375,
+  812
+ ],
+ "steps": [
+  {
+   "load": "prototype/ui-motion/index.html?lang=en"
+  },
+  {
+   "wait": 0.3
+  },
+  {
+   "js": "(() => { window.requestAnimationFrame = (cb) => setTimeout(() => cb(performance.now()), 16); window.cancelAnimationFrame = (id) => clearTimeout(id); return 'raf→timeout'; })()"
+  },
+  {
+   "js": "__proto.loadExample(__proto.findExample('cube'), {instant: true}); 'loaded'"
+  },
+  {
+   "wait": 0.5
+  },
+  {
+   "js": "__proto.settle()"
+  },
+  {
+   "wait": 0.3
+  },
+  {
+   "js": "__proto.settle()"
+  },
+  {
+   "wait": 0.3
+  },
+  {
+   "js": "__proto.settle()"
+  },
+  {
+   "wait": 0.3
+  },
+  {
+   "js": "JSON.stringify({names: __proto.app.fig?.names?.().length, mode: __proto.app.fig?.mode, hidden: __proto.app.fig?.hiddenByUs?.size})"
+  },
+  {
+   "js": "document.getElementById('solveBtn').click(); 'solve'"
+  },
+  {
+   "wait": 0.5
+  },
+  {
+   "js": "__proto.settle()"
+  },
+  {
+   "wait": 0.3
+  },
+  {
+   "js": "__proto.settle()"
+  },
+  {
+   "wait": 0.3
+  },
+  {
+   "js": "__proto.settle()"
+  },
+  {
+   "wait": 0.3
+  },
+  {
+   "js": "(() => { const s = __proto.app.steps; const i = 1; const el = s[i].el; const max = document.documentElement.scrollHeight - innerHeight; let lo = 0, hi = max; const diff = (y) => { window.scrollTo(0, y); const line = __proto.readingLine() ?? innerHeight * 0.4; return el.getBoundingClientRect().top - line; }; if (diff(max) > 0) { lo = hi = max; } else { for (let k = 0; k < 24; k++) { const mid = (lo + hi) / 2; if (diff(mid) <= 0) hi = mid; else lo = mid; } } window.scrollTo(0, Math.min(max, hi + 2)); __proto.updateActiveFromScroll(); return 'target ' + i + ' of ' + s.length + ', active ' + __proto.app.active + ', scrollY ' + Math.round(scrollY) + '/' + max; })()"
+  },
+  {
+   "wait": 0.5
+  },
+  {
+   "js": "__proto.settle()"
+  },
+  {
+   "wait": 0.3
+  },
+  {
+   "js": "__proto.settle()"
+  },
+  {
+   "wait": 0.3
+  },
+  {
+   "wait": 0.4
+  },
+  {
+   "js": "JSON.stringify({active: __proto.app.active, refs: document.getElementById('pinRefs')?.textContent, pinTop: Math.round(document.querySelector('.solve-pin')?.getBoundingClientRect().top ?? -1), accent: getComputedStyle(document.documentElement).getPropertyValue('--fig-accent').trim(), strokes: Object.entries([...document.querySelectorAll('#pinFigure svg line, #pinFigure svg path')].reduce((m, n) => { const k = (n.getAttribute('stroke') || 'none') + '/' + (n.getAttribute('stroke-width') || ''); m[k] = (m[k] || 0) + 1; return m; }, {})), errs: window.__errs || 0})"
+  },
+  {
+   "snap": "cm-cube-step1"
+  },
+  {
+   "js": "(() => { const s = __proto.app.steps; const i = 3; const el = s[i].el; const max = document.documentElement.scrollHeight - innerHeight; let lo = 0, hi = max; const diff = (y) => { window.scrollTo(0, y); const line = __proto.readingLine() ?? innerHeight * 0.4; return el.getBoundingClientRect().top - line; }; if (diff(max) > 0) { lo = hi = max; } else { for (let k = 0; k < 24; k++) { const mid = (lo + hi) / 2; if (diff(mid) <= 0) hi = mid; else lo = mid; } } window.scrollTo(0, Math.min(max, hi + 2)); __proto.updateActiveFromScroll(); return 'target ' + i + ' of ' + s.length + ', active ' + __proto.app.active + ', scrollY ' + Math.round(scrollY) + '/' + max; })()"
+  },
+  {
+   "wait": 0.5
+  },
+  {
+   "js": "__proto.settle()"
+  },
+  {
+   "wait": 0.3
+  },
+  {
+   "js": "__proto.settle()"
+  },
+  {
+   "wait": 0.3
+  },
+  {
+   "wait": 0.4
+  },
+  {
+   "js": "JSON.stringify({active: __proto.app.active, refs: document.getElementById('pinRefs')?.textContent, pinTop: Math.round(document.querySelector('.solve-pin')?.getBoundingClientRect().top ?? -1), accent: getComputedStyle(document.documentElement).getPropertyValue('--fig-accent').trim(), strokes: Object.entries([...document.querySelectorAll('#pinFigure svg line, #pinFigure svg path')].reduce((m, n) => { const k = (n.getAttribute('stroke') || 'none') + '/' + (n.getAttribute('stroke-width') || ''); m[k] = (m[k] || 0) + 1; return m; }, {})), errs: window.__errs || 0})"
+  },
+  {
+   "snap": "cm-cube-step3"
+  }
+ ],
+ "raf": true
+}
