@@ -1,0 +1,70 @@
+开始前：0 个 Ollama 进程，18:46:39
+已关掉窗口遮挡检测
+窗口露出 2 点： (1510.0, 0.0) 屏幕 (0.0, 0.0, 1512.0, 982.0)
+load prototype/ui-motion/index.html?ex=isosceles&meter=1
+js → {"vis":"visible","w":1280}
+js → {"vis":"visible","stats":[["construct",959,57,17,0,0,23,18,"vis","23 @48"],["check",1018,62,17,0,0,21,18,"vis","21 @1"]]}
+js → solve
+js → target 1 of 5, active 1, scrollY 991/1181
+js → target 2 of 5, active 2, scrollY 1047/1181
+js → target 3 of 5, active 3, scrollY 1103/1181
+js → target 4 of 5, active 4, scrollY 1175/1181
+js → target 2 of 5, active 2, scrollY 1047/1181
+js → target 0 of 5, active 0, scrollY 929/1181
+js → {"vis":"visible","stats":[["construct",959,57,17,0,0,23,18,"vis","23 @48"],["check",1018,62,17,0,0,21,18,"vis","21 @1"],["step",501,29,17,0,0,21,18,"vis","21 @0"],["step",501,29,17,0,0,24,18,"vis","24 @0"],["step",502,29,17,0,0,21,18,"vis","21 @0"],["step",501,27,17,2,2,56,22,"vis","56/22 @0"],["step",500,29,17,0,0,18,18,"vis"," @-1"],["step",501,29,17,0,0,22,18,"vis","22 @0"]]}
+snap shots/measure-d-idle/v-iso-solution-visible.png
+load prototype/ui-motion/index.html?demo=repair&meter=1
+js → {"vis":"visible","stats":[["construct",956,57,17,0,0,18,18,"vis"," @-1"],["check",1010,61,17,0,0,19,17,"vis"," @-1"],["repair",418,24,17,0,0,17,17,"vis"," @-1"]]}
+snap shots/measure-d-idle/v-repair-visible.png
+load prototype/ui-motion/index.html?demo=stream&meter=1
+js → {"vis":"visible","stats":[["stream",3959,236,17,6,6,35,18,"vis","34/33/32/22/35/27/34 @71"],["check",482,30,17,0,0,25,17,"vis","25 @0"]]}
+snap shots/measure-d-idle/v-stream-visible.png
+load prototype/ui-motion/index.html?ex=quadratic&solve=1&meter=1
+js → target 1 of 5, active 1, scrollY 982/1162
+js → target 2 of 5, active 2, scrollY 1038/1162
+js → target 3 of 5, active 3, scrollY 1094/1162
+js → target 1 of 5, active 1, scrollY 982/1162
+js → {"vis":"visible","stats":[["construct",649,39,17,0,0,19,18,"vis"," @-1"],["check",485,30,17,0,0,18,17,"vis"," @-1"],["step",501,29,17,0,0,25,18,"vis","25 @0"],["step",501,29,17,0,0,22,17,"vis","22 @0"],["step",502,29,17,0,0,19,17,"vis"," @-1"],["step",501,29,17,1,1,26,18,"vis","26 @0"]]}
+load prototype/ui-motion/index.html?ex=cube&solve=1&meter=1
+js → target 1 of 5, active 1, scrollY 938/1143
+js → target 2 of 5, active 2, scrollY 994/1143
+js → target 3 of 5, active 3, scrollY 1055/1143
+js → {"vis":"visible","stats":[["construct",830,49,17,0,0,18,18,"vis"," @-1"],["check",1003,61,17,0,0,19,18,"vis"," @-1"],["step",502,28,17,1,1,39,19,"vis","39 @0"],["step",500,29,17,1,1,27,17,"vis","27 @0"],["step",501,29,17,0,0,22,17,"vis","22 @0"]]}
+load prototype/ui-motion/index.html?ex=isosceles&meter=1&reduce=1
+js → {"vis":"visible","stats":[["construct",153,9,17,0,0,17,17,"vis"," @-1"]]}
+脚本错误：没有
+已关掉窗口遮挡检测
+窗口露出 2 点： (1510.0, 0.0) 屏幕 (0.0, 0.0, 1512.0, 982.0)
+load prototype/ui-motion/index.html?ex=isosceles&meter=1
+js → {"vis":"visible","w":375}
+js → {"vis":"visible","stats":[["construct",968,56,17,0,0,19,19,"vis"," @-1"],["check",1011,61,17,0,0,19,18,"vis"," @-1"]]}
+js → solve
+js → target 1 of 5, active 1, scrollY 1621/1811
+js → target 2 of 5, active 2, scrollY 1677/1811
+js → target 3 of 5, active 3, scrollY 1733/1811
+js → target 4 of 5, active 4, scrollY 1805/1811
+js → target 2 of 5, active 2, scrollY 1677/1811
+js → target 0 of 5, active 0, scrollY 2/1811
+js → {"vis":"visible","stats":[["construct",968,56,17,0,0,19,19,"vis"," @-1"],["check",1011,61,17,0,0,19,18,"vis"," @-1"],["step",502,29,17,0,0,24,18,"vis","24 @0"],["step",501,29,17,0,0,20,17,"vis"," @-1"],["step",500,29,17,0,0,18,17,"vis"," @-1"],["step",501,30,17,0,0,17,17,"vis"," @-1"],["step",501,30,17,0,0,17,17,"vis"," @-1"],["step",500,30,17,0,0,19,18,"vis"," @-1"],["step",501,30,17,0,0,18,18,"vis"," @-1"]]}
+snap shots/measure-m-idle/vm-iso-solution-visible.png
+load prototype/ui-motion/index.html?demo=repair&meter=1
+js → {"vis":"visible","stats":[["construct",968,56,17,0,0,19,19,"vis"," @-1"],["check",1006,61,17,0,0,19,18,"vis"," @-1"],["repair",418,24,17,0,0,18,17,"vis"," @-1"]]}
+snap shots/measure-m-idle/vm-repair-visible.png
+load prototype/ui-motion/index.html?demo=stream&meter=1
+js → {"vis":"visible","stats":[["stream",3971,237,17,7,7,44,18,"vis","34/36/24/34/30/44/29 @72"],["check",483,30,17,1,1,26,18,"vis","26 @0"]]}
+snap shots/measure-m-idle/vm-stream-visible.png
+load prototype/ui-motion/index.html?ex=quadratic&solve=1&meter=1
+js → target 1 of 5, active 1, scrollY 1719/1899
+js → target 2 of 5, active 2, scrollY 1775/1899
+js → target 3 of 5, active 3, scrollY 1831/1899
+js → target 1 of 5, active 1, scrollY 1719/1899
+js → {"vis":"visible","stats":[["construct",668,38,17,0,0,18,18,"vis"," @-1"],["check",483,30,17,0,0,19,18,"vis"," @-1"],["step",500,31,17,2,2,46,19,"vis","46 @0"],["step",503,29,17,1,1,32,21,"vis","21/32 @0"],["step",502,30,17,0,0,17,17,"vis"," @-1"],["step",501,29,17,0,0,23,18,"vis","23 @0"],["step",500,29,17,0,0,19,18,"vis"," @-1"]]}
+load prototype/ui-motion/index.html?ex=cube&solve=1&meter=1
+js → target 1 of 5, active 1, scrollY 1613/1899
+js → target 2 of 5, active 2, scrollY 1696/1930
+js → target 3 of 5, active 3, scrollY 1784/1899
+js → {"vis":"visible","stats":[["construct",832,48,17,0,0,19,18,"vis"," @-1"],["check",1008,61,17,0,0,18,17,"vis"," @-1"],["step",502,30,17,0,0,19,18,"vis"," @-1"],["step",501,30,17,0,0,17,17,"vis"," @-1"],["step",501,28,17,1,1,31,19,"vis","31 @0"],["step",500,29,17,0,0,19,18,"vis"," @-1"]]}
+load prototype/ui-motion/index.html?ex=isosceles&meter=1&reduce=1
+js → {"vis":"visible","stats":[["construct",166,10,17,0,0,17,17,"vis"," @-1"]]}
+脚本错误：没有
+结束后：0 个 Ollama 进程，18:48:11

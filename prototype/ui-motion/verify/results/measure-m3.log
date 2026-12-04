@@ -1,0 +1,34 @@
+已关掉窗口遮挡检测
+窗口露出 2 点： (1510.0, 0.0) 屏幕 (0.0, 0.0, 1512.0, 982.0)
+load prototype/ui-motion/index.html?ex=isosceles&meter=1
+js → {"vis":"visible","w":375}
+js → {"vis":"visible","stats":[["construct",967,56,17,0,0,19,18,"vis"," @-1"],["check",1008,61,17,0,0,18,18,"vis"," @-1"]]}
+js → solve
+js → target 1 of 5, active 1, scrollY 1621/1811
+js → target 2 of 5, active 2, scrollY 1677/1811
+js → target 3 of 5, active 3, scrollY 1733/1811
+js → target 4 of 5, active 4, scrollY 1805/1811
+js → target 2 of 5, active 2, scrollY 1677/1811
+js → target 0 of 5, active 0, scrollY 2/1811
+js → {"vis":"visible","stats":[["construct",967,56,17,0,0,19,18,"vis"," @-1"],["check",1008,61,17,0,0,18,18,"vis"," @-1"],["step",501,29,17,0,0,18,18,"vis"," @-1"],["step",501,29,17,0,0,18,18,"vis"," @-1"],["step",501,29,17,0,0,20,18,"vis"," @-1"],["step",501,29,17,0,0,18,18,"vis"," @-1"],["step",500,29,17,0,0,21,18,"vis","21 @0"],["step",501,29,17,0,0,24,18,"vis","24 @0"],["step",500,30,17,0,0,18,17,"vis"," @-1"]]}
+snap <存图的文件夹>/vm-iso-solution-visible.png
+load prototype/ui-motion/index.html?demo=repair&meter=1
+js → {"vis":"visible","stats":[["construct",966,56,17,0,0,18,18,"vis"," @-1"],["check",1006,61,17,0,0,18,17,"vis"," @-1"],["repair",432,25,17,0,0,18,18,"vis"," @-1"]]}
+snap <存图的文件夹>/vm-repair-visible.png
+load prototype/ui-motion/index.html?demo=stream&meter=1
+js → {"vis":"visible","stats":[["stream",3960,236,17,8,8,44,18,"vis","44/36/26/31/39/30/36 @71"],["check",483,30,17,1,1,35,18,"vis","35 @0"]]}
+snap <存图的文件夹>/vm-stream-visible.png
+load prototype/ui-motion/index.html?ex=quadratic&solve=1&meter=1
+js → target 1 of 5, active 1, scrollY 1719/1899
+js → target 2 of 5, active 2, scrollY 1775/1899
+js → target 3 of 5, active 3, scrollY 1831/1899
+js → target 1 of 5, active 1, scrollY 1719/1899
+js → {"vis":"visible","stats":[["construct",667,38,17,0,0,18,18,"vis"," @-1"],["check",484,30,17,0,0,18,17,"vis"," @-1"],["step",501,31,17,2,2,49,17,"vis","49 @0"],["step",500,29,17,1,1,27,18,"vis","27 @0"],["step",500,29,17,0,0,25,18,"vis","25 @0"],["step",500,29,17,0,0,21,17,"vis","21 @0"],["step",501,29,17,0,0,25,18,"vis","25 @0"]]}
+load prototype/ui-motion/index.html?ex=cube&solve=1&meter=1
+js → target 1 of 5, active 1, scrollY 1613/1899
+js → target 2 of 5, active 2, scrollY 1696/1930
+js → target 3 of 5, active 3, scrollY 1784/1899
+js → {"vis":"visible","stats":[["construct",831,48,17,0,0,18,17,"vis"," @-1"],["check",1003,61,17,0,0,18,17,"vis"," @-1"],["step",500,30,17,0,0,18,18,"vis"," @-1"],["step",501,29,17,0,0,18,18,"vis"," @-1"],["step",501,29,17,0,0,21,18,"vis","21 @0"],["step",500,29,17,0,0,18,18,"vis"," @-1"]]}
+load prototype/ui-motion/index.html?ex=isosceles&meter=1&reduce=1
+js → {"vis":"visible","stats":[["construct",160,9,16,0,0,17,17,"vis"," @-1"]]}
+脚本错误：没有
