@@ -1,0 +1,29 @@
+## 1. 组合数当成点
+有这种毛病的遍：108 / 5258；只因为它判错的：6：gk-II-choice-22#direct2、gk-II-choice-22#direct3、gk-II-choice-52#direct0、gk-II-choice-52#direct2、gk-II-choice-117#best31、gk-II-fill-17#direct0
+
+## 2. 答案取数取错的题（图上照写正确答案能不能对上：train/teacher/answer-literal-output.txt）
+- 复数（答案带 i，取数时丢了 i）：9 道
+  - gk-I-choice-113「D：$-\frac{3}{5}+\frac{4}{5} i$」→ 取出 ["-(3)/(5)+(4)/(5)"]
+  - gk-I-choice-122「D：$3+i$」→ 取出 ["3"]
+  - gk-I-choice-184「B：$-1+\frac{3}{2} i$」→ 取出 ["-1+(3)/(2)"]
+  - gk-I-choice-209「C：$-\frac{1}{3}+\frac{\sqrt{3}}{3} \mathrm{i}$」→ 取出 ["-(1)/(3)+(√(3))/(3)"]
+  - gk-II-choice-21「B：$-1+\frac{1}{2} \mathrm{i}$」→ 取出 ["-1+(1)/(2)"]
+  - gk-II-choice-71「C：$3+2 i$」→ 取出 ["3+2"]
+  - gk-II-choice-79「D：$\frac{4}{5}-\frac{3}{5} i$」→ 取出 ["(4)/(5)-(3)/(5)"]
+  - gk-II-choice-92「B：$1+3 i$」→ 取出 ["1+3"]
+  - gk-II-choice-140「D：$-1-2 \mathrm{i}$」→ 取出 ["-1-2"]
+- 选序号或命题（(1)(3)、p₂、q₁）：10 道
+  - gk-I-choice-3「C：$q_{1}, q_{4}$」→ 取出 ["1","4"]
+  - gk-I-choice-15「A：$P_{1}, P_{4}$」→ 取出 ["1","4"]
+  - gk-I-choice-19「C：$\mathrm{p}_{2}, \mathrm{p}_{4}$」→ 取出 ["2","4"]
+  - gk-I-choice-84「B：$\mathrm{p}_{1}, \mathrm{p}_{4}$」→ 取出 ["1","4"]
+  - gk-I-choice-135「C：(1)(4)」→ 取出 ["(1)(4)"]
+  - gk-I-choice-153「D：(1)(3)(4)」→ 取出 ["(1)(3)(4)"]
+  - gk-I-choice-156「B：$p_{1}=p_{4}=0.4, p_{2}=p_{3}=0.1$」→ 取出 ["1","4","0.4","2","3","0.1"]
+  - gk-I-fill-31「(2)(3)」→ 取出 ["(2)(3)"]
+  - gk-I-fill-64「(2)(3)」→ 取出 ["(2)(3)"]
+  - gk-II-fill-2「(1)(2)(3)(5)」→ 取出 ["(1)(2)(3)(5)"]
+- 答案里带字母参数（πa²、M₁、R）：3 道
+  - gk-I-choice-7「B：$\frac{7}{3} \pi a^{2}$」→ 取出 ["(7)/(3) π","2"]
+  - gk-I-choice-139「D：$\sqrt[3]{\frac{M_{2}}{3 M_{1}}} R$」→ 取出 ["3","2 3","1"]
+  - gk-II-choice-5「B：$6 \pi a^{2}$」→ 取出 ["6 π","2"]
