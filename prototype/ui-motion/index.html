@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>数形 · 动效原型</title>
+  <!-- 只读引用 App 的样式和前端库：原型的样子和 App 一样，只在 motion.css 里加动效 -->
+  <link rel="stylesheet" href="../../node_modules/katex/dist/katex.min.css">
+  <link rel="stylesheet" href="../../node_modules/jsxgraph/distrib/jsxgraph.css">
+  <link rel="stylesheet" href="../../public/styles.css">
+  <link rel="stylesheet" href="./motion.css">
+  <script src="../../node_modules/katex/dist/katex.min.js" defer></script>
+  <script src="../../node_modules/jsxgraph/distrib/jsxgraphcore.js" defer></script>
+  <script type="module" src="./main.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8"/><path d="M6 24 Q16 2 26 24"/><circle cx="16" cy="13" r="2.6"/></svg>
+      <strong data-i18n="app.name">数形</strong><span class="tag proto-tag" data-p="tag">动效原型</span>
+    </div>
+    <div class="model">
+      <label class="sr-only" for="langSelect" data-p="lang">界面语言</label>
+      <select id="langSelect">
+        <option value="zh">中文</option>
+        <option value="ja">日本語</option>
+        <option value="en">English</option>
+      </select>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="panel input-panel proto-panel" aria-labelledby="exLabel">
+      <div class="examples">
+        <div class="label" id="exLabel" data-p="examples">示例题</div>
+        <div id="exampleList" class="chips"></div>
+        <p class="proto-sub" data-p="examplesNote"></p>
+      </div>
+      <div class="examples">
+        <div class="label" data-p="demos">模拟模型作答</div>
+        <div class="proto-demos">
+          <button id="streamBtn" class="btn" type="button" data-p="stream">边识别边作图</button>
+          <button id="repairBtn" class="btn" type="button" data-p="repair">核对不过，再修正</button>
+        </div>
+        <p class="proto-sub" data-p="demoNote"></p>
+        <p class="proto-sub" data-p="repairNote"></p>
+      </div>
+      <fieldset class="proto-switches">
+        <legend class="label" data-p="switches">查看方式</legend>
+        <label class="switch"><input type="checkbox" id="reduceToggle"><span data-p="reduce">减少动态效果</span></label>
+        <p class="proto-sub" id="reduceSys"></p>
+        <label class="switch"><input type="checkbox" id="slowToggle"><span data-p="slow">慢放 4 倍</span></label>
+        <label class="switch"><input type="checkbox" id="meterToggle"><span data-p="meter">显示掉帧</span></label>
+      </fieldset>
+      <p class="privacy" data-p="note"></p>
+    </section>
+
+    <section class="results" id="results" aria-live="polite">
+      <div id="empty" class="empty">
+        <svg viewBox="0 0 200 120" aria-hidden="true">
+          <path class="e-axis" d="M20 100H186M30 112V10"/>
+          <path class="e-curve" d="M36 26 Q80 150 128 54 T182 34"/>
+          <path class="e-tri" d="M120 20 L96 70 L160 70Z"/>
+          <circle class="e-pt" cx="96" cy="70" r="4"/><circle class="e-pt" cx="160" cy="70" r="4"/><circle class="e-pt2" cx="120" cy="20" r="5"/>
+        </svg>
+        <h2 data-i18n="empty.title">把数学题变成可以动手的图形</h2>
+        <p data-i18n="empty.body"></p>
+      </div>
+
+      <div id="progress" class="progress" hidden>
+        <div class="step" data-step="ocr"><span class="ic"></span><span class="name" data-i18n="step.ocr">识别题目</span><span class="meta"></span></div>
+        <div class="step" data-step="analyze"><span class="ic"></span><span class="name" data-i18n="step.analyze">分析题意并作图</span><span class="meta"></span></div>
+        <div class="step" data-step="check"><span class="ic"></span><span class="name" data-i18n="step.check">核对题目条件</span><span class="meta"></span></div>
+      </div>
+
+      <article class="card" id="problemCard" hidden>
+        <header><h3 data-i18n="card.problem">题目</h3></header>
+        <div id="problemView" class="md problem"></div>
+      </article>
+
+      <article class="card figure-card" id="figureCard" hidden>
+        <header>
+          <div class="fig-head"><h3 id="figTitle" data-i18n="card.figure">图形</h3><span id="figCategory" class="tag" hidden></span></div>
+          <div class="fig-tools" id="figTools"></div>
+        </header>
+        <div id="figure" class="figure"></div>
+        <div id="sliders" class="sliders"></div>
+        <div id="facts" class="facts" hidden></div>
+        <p class="fig-tip" id="figTip"></p>
+      </article>
+
+      <article class="card" id="analysisCard" hidden>
+        <header><h3 data-i18n="card.analysis">题意分析</h3></header>
+        <div class="kv">
+          <div class="k" data-i18n="card.knowns">已知</div><ul id="knowns" class="md"></ul>
+          <div class="k" data-i18n="card.goal">所求</div><div id="goal" class="md"></div>
+        </div>
+      </article>
+
+      <article class="card" id="commandsCard" hidden>
+        <details id="cmdDetails">
+          <summary><span class="h3" data-i18n="card.commands">作图命令</span></summary>
+          <textarea id="cmdText" class="code" spellcheck="false" rows="10" readonly></textarea>
+        </details>
+      </article>
+
+      <article class="card" id="solutionCard" hidden>
+        <header>
+          <h3 data-i18n="card.solution">解题思路</h3>
+          <button id="solveBtn" class="btn small" type="button" data-i18n="solve.show">查看解题思路</button>
+        </header>
+        <div id="solution"></div>
+      </article>
+    </section>
+  </main>
+
+  <div id="meterPanel" class="meter-panel" role="status" hidden></div>
+</body>
+</html>

@@ -1,0 +1,140 @@
+/* 数形动效原型：在 App 的 styles.css 之上只加动效和原型自己的几个控件。规范见 docs/ui-motion.md。
+   参数的出处（2026-12-03 查过的一手资料）：
+   - NN/g《Response Times: The 3 Important Limits》：0.1 s 内感觉是“立刻”，1 s 内思路不断；
+   - Material 1《Duration & easing》：手机上常用 300 ms，进入 225 ms、离开 195 ms，超过 400 ms 可能太慢；桌面 150～200 ms；
+   - Material 3 的时长和缓动（取自 Flutter 的 material/motion.dart，由 Material 设计令牌库生成；m3 网站本身没读到）：
+     short2 100、short3 150、medium1 250、medium4 400 ms；standard = cubic-bezier(0.2, 0, 0, 1)、standardAccelerate = (0.3, 0, 1, 1)；
+   - Shopify Editions 秋季 ’26（在浏览器里实测的计算样式）：固定目录的圆点 300 ms、文字透明度 150 ms，缓动 cubic-bezier(0.65, 0, 0.35, 1)；
+   - Apple HIG Accessibility：“减少动态效果”打开时，把 x、y、z 方向的位移换成淡入淡出，收紧弹簧减少回弹，动画直接跟着手势；
+   - web.dev：只有 transform 和 opacity 能只在合成器里做；不要给每个元素都开合成层。 */
+:root {
+  --m-k: 1;               /* 原型的“慢放 4 倍”：所有时长乘这个数 */
+  --m-instant: 100ms;     /* 按下的反馈：NN/g 0.1 s；M3 short2 */
+  --m-quick: 150ms;       /* 离开、小的状态切换、减少动态效果时的淡入淡出：M1 离开比进入短；M3 short3；Shopify 目录文字 150 ms */
+  --m-enter: 250ms;       /* 进入：对象出现、标签、聚焦、卡片：M1 进入 225 ms；M3 medium1 */
+  --m-move: 400ms;        /* 已在画面上的东西从 A 到 B：参数、修正后的点、视角、步骤指示条：M3 medium4；M1 的上限 */
+  --m-sequence: 1000ms;   /* 一整段编排（整张图按作图顺序画完、条件扫一遍）的上限：NN/g 1 s */
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);   /* 进入、回应操作：M3 standard，快起慢停 */
+  --ease-exit: cubic-bezier(0.3, 0, 1, 1);       /* 离开：M3 standardAccelerate */
+  --ease-path: cubic-bezier(0.65, 0, 0.35, 1);   /* 两头都看得见的移动：Shopify 秋季 ’26 目录圆点；也是 easeInOutCubic 常用的贝塞尔写法，
+                                                    和 render3d 视角过渡里那条三次多项式基本重合 */
+  --m-stagger-min: 30ms;  /* 作图时相邻两个对象开始的间隔，下限：60 Hz 下约 2 帧，先后看得出 */
+  --m-stagger-max: 90ms;  /* 上限：小于 NN/g 的 0.1 s，对象少的图不让人等下一个 */
+  --m-rise: 4px;          /* 标签淡入时的上移：标签离它的点只有 7～9 px（render2d 的 offset [7, 9]），移这段距离的一半左右，看得出是落定、不像从别处飞来；
+                             App 样式里最小的间隔也是 4 px（gap: 4px）。卡片、步骤不做上移（见下面“卡片、进度出现”） */
+  --m-dim: 0.28;          /* 聚焦时其余对象的透明度：调淡但还认得出（浅色、深色下都在原型里看过） */
+  --m-press: 0.97;        /* 按下时缩小：36 px 高的按钮约缩 1 px，看得出、不跳（目测） */
+}
+html.slow-motion { --m-k: 4; }
+
+/* ---------- 按下的反馈：只缩放 ---------- */
+.btn, .chip, .play, .icon-btn, .pin-chip { transition: transform calc(var(--m-instant) * var(--m-k)) var(--ease-standard); }
+.btn:active:not(:disabled), .chip:active, .play:active, .icon-btn:active, .pin-chip:active { transform: scale(var(--m-press)); }
+html.reduce-motion .btn:active, html.reduce-motion .chip:active, html.reduce-motion .play:active,
+html.reduce-motion .icon-btn:active, html.reduce-motion .pin-chip:active { transform: none; }
+
+/* ---------- 卡片、进度出现：只淡入（不做每张卡片“上滑淡入”，图本身的作图过程才是要看的） ---------- */
+.is-entering { animation: mv-fade calc(var(--m-quick) * var(--m-k)) linear both; }
+@keyframes mv-fade { from { opacity: 0; } }
+
+/* ---------- 进度：完成时对勾从小变大；减少动态效果时转圈停下、光标不闪 ---------- */
+.step.done .ic::after { animation: mv-check calc(var(--m-quick) * var(--m-k)) var(--ease-standard) both; }
+@keyframes mv-check { from { opacity: 0; transform: rotate(45deg) scale(0.4); } to { opacity: 1; transform: rotate(45deg) scale(1); } }
+html.reduce-motion .step.active .ic { animation: none; border-right-color: var(--brand); border-bottom-color: transparent; }
+html.reduce-motion .problem.streaming::after { animation: none; }
+html.reduce-motion .step.done .ic::after { animation: none; }
+
+/* ---------- 图上的叠加层（临时描线）---------- */
+.board2d { position: relative; }
+.fig-overlay { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; z-index: 2; --ov: var(--fig-accent); }
+.fig-overlay [data-tone="warn"] { --ov: var(--warn); }
+.fig-overlay [data-tone="ok"] { --ov: var(--ok); }
+.ov-seg { stroke: var(--ov); stroke-width: 4; stroke-linecap: round; opacity: 0.85; }
+/* 标出不满足 / 刚修正好的条件：盖在原来的线上的一条半透明宽色带（像荧光笔），线本身照旧看得见。
+   第一版也用 4 px 的实线，浅色下琥珀色盖在黑线上发褐、和橙色的 DE 分不太开；换成色带以后，
+   和“强调”的实线在形状上也不同，不只靠颜色区分（WCAG 1.4.1）。宽 10 px：比线（2 px）宽出两边各 4 px，看得出是“框住”而不是另一条线（目测） */
+.fig-overlay .ov-seg[data-tone="warn"], .fig-overlay .ov-seg[data-tone="ok"] { stroke-width: 10; opacity: 0.35; }
+.ov-tri { fill: color-mix(in srgb, var(--ov) 14%, transparent); stroke: var(--ov); stroke-width: 2; stroke-linejoin: round; }
+.ov-ang { fill: none; stroke: var(--ov); stroke-width: 2.5; stroke-linecap: round; }
+.ov-ring { fill: none; stroke: var(--ov); stroke-width: 2; }
+.ov-in { animation: mv-fade calc(var(--m-enter) * var(--m-k)) var(--ease-standard) both; }
+html.reduce-motion .ov-in { animation-duration: calc(var(--m-quick) * var(--m-k)); }
+
+/* ---------- 条件逐条核对 ---------- */
+.facts summary .facts-now { color: var(--text-2); margin-left: 4px; }
+.facts summary .facts-now:empty { display: none; }
+.facts-now.is-in { animation: mv-fade calc(var(--m-quick) * var(--m-k)) linear both; }
+.facts li { position: relative; border-radius: 6px; padding: 0 4px; margin: 0 -4px; }
+.facts li.pending { color: var(--muted); }
+.facts li.pending .fact-mark { opacity: 0.5; }
+.facts li.is-checking { background: color-mix(in srgb, var(--fig-accent) 12%, transparent); }
+/* 刚核对完的一条：记号从半大淡入（缩放 + 透明度） */
+.facts li.is-new .fact-mark { display: inline-block; animation: mv-mark calc(var(--m-enter) * var(--m-k)) var(--ease-standard) both; }
+@keyframes mv-mark { from { opacity: 0; transform: scale(0.5); } }
+html.reduce-motion .facts li.is-new .fact-mark { animation: mv-fade calc(var(--m-quick) * var(--m-k)) linear both; }
+/* 修正后从 ✗ 变成 ✓ 的一条：底色亮一下再退掉（底色放在伪元素上，只动透明度）；减少动态效果时底色一直留着 */
+.facts li.is-fixed::before {
+  content: ""; position: absolute; inset: 0; border-radius: 6px; pointer-events: none; z-index: -1;
+  background: color-mix(in srgb, var(--ok) 16%, transparent);
+  animation: mv-flash calc(var(--m-sequence) * var(--m-k)) var(--ease-standard) both;
+}
+@keyframes mv-flash { 0% { opacity: 0; } 15% { opacity: 1; } 100% { opacity: 0; } }
+html.reduce-motion .facts li.is-fixed::before { animation: none; opacity: 1; }
+.facts ul { isolation: isolate; }
+.facts li[data-i] { cursor: default; }
+.facts li[data-i]:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
+.facts-note { margin: 0; padding: 0 12px 8px; color: var(--muted); font-size: 12px; }
+
+/* ---------- 解题思路：图固定，步骤滚动 ---------- */
+.solve-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 46%); grid-template-areas: "steps pin"; gap: 18px; align-items: start; }
+.solve-pin { grid-area: pin; position: sticky; top: calc(56px + env(safe-area-inset-top) + 14px); z-index: 3; background: var(--surface); }
+.solve-pin .figure { min-height: 0; }
+.pin-refs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; min-height: 30px; font-size: 13px; color: var(--muted); }
+.pin-refs .pin-label { margin-right: 2px; }
+.pin-chip {
+  border: 1px solid color-mix(in srgb, var(--fig-accent) 45%, var(--border)); background: var(--surface); color: var(--text);
+  border-radius: 8px; padding: 2px 8px; font: inherit; font-size: 13px; cursor: pointer;
+  font-family: "Times New Roman", "STIX Two Text", serif; font-style: italic;
+}
+.pin-chip.param { font-style: normal; font-family: inherit; font-variant-numeric: tabular-nums; }
+.pin-chip sub { font-style: normal; } /* 下标数字直立，和步骤里 KaTeX 排的 B₁C 一样 */
+.pin-chip:hover, .pin-chip:focus-visible { border-color: var(--fig-accent); outline: none; }
+.solve-steps { grid-area: steps; position: relative; padding-left: 16px; min-width: 0; }
+.solve-steps > p, .solve-steps > ol > li, .solve-steps > ul > li, .solve-steps > h4 { opacity: 0.62; transition: opacity calc(var(--m-enter) * var(--m-k)) var(--ease-standard); cursor: pointer; border-radius: 6px; }
+.solve-steps .is-active { opacity: 1; }
+.solve-steps [tabindex]:focus-visible { outline: 2px solid var(--brand); outline-offset: 3px; }
+.step-rail {
+  position: absolute; left: 0; top: 0; width: 3px; height: 100px; border-radius: 2px; background: var(--fig-accent); opacity: 0;
+  transform-origin: 0 0; transition: transform calc(var(--m-move) * var(--m-k)) var(--ease-path), opacity calc(var(--m-quick) * var(--m-k)) linear;
+}
+/* 最后一步之后留的空：让每一步都能滚到阅读线上（高度由脚本按窗口算，见 main.js 的 layoutSpacer） */
+.step-spacer { pointer-events: none; }
+html.reduce-motion .step-rail { transition: opacity calc(var(--m-quick) * var(--m-k)) linear; }
+html.reduce-motion .solve-steps > * , html.reduce-motion .solve-steps > ol > li { transition-duration: calc(var(--m-quick) * var(--m-k)); }
+
+@media (max-width: 900px) {
+  /* 窄屏不用网格：网格里固定的图只占自己那一行，没有地方“粘”住，会跟着步骤滚走；
+     普通的上下排列时，它的范围是整个 .solve-layout（图 + 全部步骤），一直粘在顶上 */
+  .solve-layout { display: block; }
+  .solve-steps { margin-top: 10px; }
+  .solve-pin { top: calc(56px + env(safe-area-inset-top)); padding: 8px 0; margin: -8px 0 0; border-bottom: 1px solid var(--border); }
+}
+
+/* ---------- 原型自己的控件 ---------- */
+.proto-tag { margin-left: 6px; }
+.proto-sub { margin: 8px 0 0; font-size: 12.5px; color: var(--muted); line-height: 1.6; }
+.proto-demos { display: flex; flex-wrap: wrap; gap: 8px; }
+.proto-switches { border: 0; margin: 0; padding: 0; display: grid; gap: 6px; }
+.proto-switches legend { padding: 0; margin-bottom: 4px; font-size: 13px; font-weight: 600; color: var(--text-2); }
+.switch { display: flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
+.switch input { width: 16px; height: 16px; accent-color: var(--brand); margin: 0; }
+.meter-panel {
+  position: fixed; right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); z-index: 30;
+  max-width: min(420px, calc(100vw - 24px)); padding: 8px 12px; border-radius: 10px;
+  background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow);
+  font-size: 12px; color: var(--text-2); font-variant-numeric: tabular-nums;
+}
+@media (pointer: coarse) {
+  .pin-chip { padding: 8px 12px; }
+  .switch input { width: 20px; height: 20px; }
+}
