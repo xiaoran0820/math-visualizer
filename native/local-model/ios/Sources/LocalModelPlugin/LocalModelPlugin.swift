@@ -34,13 +34,16 @@ public class LocalModelPlugin: CAPPlugin, CAPBridgedPlugin {
             result["tuned"] = first.adapter != nil // 文件夹里有 adapter.gguf：分析题意时启用它，并改用短系统提示
             result["ocrTuned"] = first.ocrAdapter != nil // 文件夹里有 adapter-ocr.gguf：识别题目时启用它
         }
-        if models.isEmpty { result["error"] = "手机上还没有模型文件，请按说明把模型放进 App 的文稿目录（models 文件夹）" }
+        if models.isEmpty {
+            result["error"] = "手机上还没有模型文件，请按说明把模型放进 App 的文稿目录（models 文件夹）"
+            result["errorKey"] = "no_models" // 网页按界面语言显示
+        }
         call.resolve(result)
     }
 
     @objc func generate(_ call: CAPPluginCall) {
         guard let requestId = call.getString("requestId"), let raw = call.getArray("messages", JSObject.self) else {
-            call.reject("参数不完整", "bad_request")
+            call.reject("参数不完整", "bad_request", nil, ["key": "bad_params"])
             return
         }
         var messages: [ChatMessage] = []
@@ -51,7 +54,7 @@ public class LocalModelPlugin: CAPPlugin, CAPBridgedPlugin {
             if let b64 = m["image"] as? String, !b64.isEmpty {
                 image = Data(base64Encoded: b64, options: .ignoreUnknownCharacters)
                 if image == nil {
-                    call.reject("图片数据无效", "image_failed")
+                    call.reject("图片数据无效", "image_failed", nil, ["key": "image_invalid"])
                     return
                 }
             }
@@ -78,7 +81,8 @@ public class LocalModelPlugin: CAPPlugin, CAPBridgedPlugin {
             DispatchQueue.main.async {
                 switch result {
                 case .success(let stats): call.resolve(["stats": stats.dictionary])
-                case .failure(let e): call.reject(e.message, e.code)
+                // 第 4 个参数会成为网页里报错的 data：界面按 key、params 用当前语言显示（见 public/lib/api-device.js）
+                case .failure(let e): call.reject(e.message, e.code, nil, ["key": e.ui.key, "params": e.ui.params])
                 }
             }
         })

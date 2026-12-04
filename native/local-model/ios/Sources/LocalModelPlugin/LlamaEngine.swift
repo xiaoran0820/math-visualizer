@@ -56,12 +56,19 @@ struct GenerateStats {
     }
 }
 
+/// 报错：message 是中文原文（日志、命令行工具里看）；ui 的 key、params 交给网页，按界面语言显示
+/// （public/lib/i18n/ 里的 err.<key>，中文界面直接显示原文）。
 enum EngineError: Error {
-    case modelMissing(String)
-    case loadFailed(String)
-    case badRequest(String)
-    case imageFailed(String)
-    case decodeFailed(String)
+    struct Ui {
+        let key: String
+        var params: [String: String] = [:]
+    }
+
+    case modelMissing(String, Ui)
+    case loadFailed(String, Ui)
+    case badRequest(String, Ui)
+    case imageFailed(String, Ui)
+    case decodeFailed(String, Ui)
     case cancelled
 
     var code: String {
@@ -77,8 +84,15 @@ enum EngineError: Error {
 
     var message: String {
         switch self {
-        case .modelMissing(let s), .loadFailed(let s), .badRequest(let s), .imageFailed(let s), .decodeFailed(let s): return s
+        case .modelMissing(let s, _), .loadFailed(let s, _), .badRequest(let s, _), .imageFailed(let s, _), .decodeFailed(let s, _): return s
         case .cancelled: return "已取消"
+        }
+    }
+
+    var ui: Ui {
+        switch self {
+        case .modelMissing(_, let u), .loadFailed(_, let u), .badRequest(_, let u), .imageFailed(_, let u), .decodeFailed(_, let u): return u
+        case .cancelled: return Ui(key: "cancelled")
         }
     }
 }
@@ -106,9 +120,21 @@ enum ModelStore {
     static func prepareDocuments() {
         let fm = FileManager.default
         try? fm.createDirectory(at: documentsDir, withIntermediateDirectories: true)
-        let readme = documentsDir.appendingPathComponent("说明.txt")
-        if !fm.fileExists(atPath: readme.path) {
-            let text = "把模型放在这里：models/<模型名>/model.gguf，看图用的视觉投影放在同一个文件夹，命名为 mmproj.gguf。\n例如 models/qwen3.5-2b-q4_K_M/model.gguf\n"
+        // 说明文件：以前的版本写的是中文的“说明.txt”，已经有了就不再写；新装的写一份中、日、英三种语言的 README.txt
+        let oldReadme = documentsDir.appendingPathComponent("说明.txt")
+        let readme = documentsDir.appendingPathComponent("README.txt")
+        if !fm.fileExists(atPath: oldReadme.path) && !fm.fileExists(atPath: readme.path) {
+            let text = """
+            把模型放在这里：models/<模型名>/model.gguf，看图用的视觉投影放在同一个文件夹，命名为 mmproj.gguf。
+            例如 models/qwen3.5-2b-q4_K_M/model.gguf
+
+            モデルはここに置きます：models/<モデル名>/model.gguf。画像用のプロジェクターは同じフォルダに mmproj.gguf という名前で置きます。
+            例：models/qwen3.5-2b-q4_K_M/model.gguf
+
+            Put models here: models/<model name>/model.gguf. Put the vision projector in the same folder, named mmproj.gguf.
+            For example models/qwen3.5-2b-q4_K_M/model.gguf
+
+            """
             try? text.write(to: readme, atomically: true, encoding: .utf8)
         }
     }
@@ -201,7 +227,7 @@ final class LlamaEngine {
             } catch let e as EngineError {
                 completion(.failure(e))
             } catch {
-                completion(.failure(.decodeFailed(error.localizedDescription)))
+                completion(.failure(.decodeFailed(error.localizedDescription, .init(key: "llm_error", params: ["msg": error.localizedDescription]))))
             }
         }
     }
@@ -221,7 +247,7 @@ final class LlamaEngine {
         var mp = llama_model_default_params()
         mp.n_gpu_layers = Self.useGPU ? 999 : 0
         guard let m = llama_model_load_from_file(entry.model.path, mp) else {
-            throw EngineError.loadFailed("模型文件无法加载（\(entry.name)），可能文件不完整或内存不足")
+            throw EngineError.loadFailed("模型文件无法加载（\(entry.name)），可能文件不完整或内存不足", .init(key: "load_model", params: ["name": entry.name]))
         }
         var cp = llama_context_default_params()
         // 分析题意不再附原图后，最长的请求是解题（提示约 500 token + 输出最多 6144）、分析（提示约 3000 + 输出最多 4096），8192 够用。
@@ -234,7 +260,7 @@ final class LlamaEngine {
         cp.n_threads_batch = threads
         guard let c = llama_init_from_model(m, cp) else {
             llama_model_free(m)
-            throw EngineError.loadFailed("模型上下文创建失败，可能内存不足")
+            throw EngineError.loadFailed("模型上下文创建失败，可能内存不足", .init(key: "load_context"))
         }
         // 训练出的 LoRA：先加载好（文件很小，不到 1 秒），每次请求再决定用哪个（见 run 里的 useLora）
         for (url, file) in [(entry.adapter, "adapter.gguf"), (entry.ocrAdapter, "adapter-ocr.gguf")] {
@@ -243,7 +269,7 @@ final class LlamaEngine {
                 if let x = loraAnalysis { llama_adapter_lora_free(x) }
                 loraAnalysis = nil
                 llama_free(c); llama_model_free(m)
-                throw EngineError.loadFailed("LoRA 文件 \(file) 无法加载（可能和模型不匹配）")
+                throw EngineError.loadFailed("LoRA 文件 \(file) 无法加载（可能和模型不匹配）", .init(key: "load_lora", params: ["file": file]))
             }
             if file == "adapter.gguf" { loraAnalysis = a } else { loraOcr = a }
         }
@@ -283,7 +309,7 @@ final class LlamaEngine {
     private func visionContext() throws -> OpaquePointer {
         if let v = vision { return v }
         guard let entry = loaded, let mm = entry.mmproj else {
-            throw EngineError.modelMissing("没有找到看图用的视觉投影文件 mmproj.gguf，暂时只能输入文字题目")
+            throw EngineError.modelMissing("没有找到看图用的视觉投影文件 mmproj.gguf，暂时只能输入文字题目", .init(key: "no_mmproj"))
         }
         var p = mtmd_context_params_default()
         p.use_gpu = Self.useGPU
@@ -292,7 +318,7 @@ final class LlamaEngine {
         p.warmup = false
         p.image_max_tokens = 1024 // 约 100 万像素；更大的照片会被缩小，避免手机上处理太久
         guard let v = mtmd_init_from_file(mm.path, model, p) else {
-            throw EngineError.loadFailed("视觉投影文件无法加载")
+            throw EngineError.loadFailed("视觉投影文件无法加载", .init(key: "load_mmproj"))
         }
         vision = v
         return v
@@ -303,11 +329,11 @@ final class LlamaEngine {
     private func run(_ req: GenerateRequest, onText: @escaping (String, Bool) -> Void) throws -> GenerateStats {
         if isCancelled(req.requestId) { throw EngineError.cancelled }
         guard let entry = ModelStore.resolve(req.model) else {
-            throw EngineError.modelMissing("手机上还没有模型文件。请把模型放进 App 的文稿目录：\(ModelStore.documentsDir.path)")
+            throw EngineError.modelMissing("手机上还没有模型文件。请把模型放进 App 的文稿目录：\(ModelStore.documentsDir.path)", .init(key: "no_model", params: ["dir": ModelStore.documentsDir.path]))
         }
         var stats = GenerateStats()
         stats.loadSeconds = try load(entry)
-        guard let ctx, let model, let vocab = llama_model_get_vocab(model) else { throw EngineError.loadFailed("模型没有加载") }
+        guard let ctx, let model, let vocab = llama_model_get_vocab(model) else { throw EngineError.loadFailed("模型没有加载", .init(key: "not_loaded")) }
         // 内存小的设备（6 GB 以下）：这次不看图时，先把看图模块（约 0.67 GB）释放掉，下次识别时再加载（约 1 秒）
         if let v = vision, Self.lowMemory, !req.messages.contains(where: { $0.image != nil }) {
             mtmd_free(v)
@@ -347,33 +373,33 @@ final class LlamaEngine {
             let wrapper = image.withUnsafeBytes { raw -> mtmd_helper_bitmap_wrapper in
                 mtmd_helper_bitmap_init_from_buf(v, raw.bindMemory(to: UInt8.self).baseAddress, raw.count, false, mtmd_helper_init_opt_default())
             }
-            guard let bitmap = wrapper.bitmap else { throw EngineError.imageFailed("图片无法读取（支持 JPG、PNG）") }
+            guard let bitmap = wrapper.bitmap else { throw EngineError.imageFailed("图片无法读取（支持 JPG、PNG）", .init(key: "image_read")) }
             defer { mtmd_bitmap_free(bitmap) }
-            guard let chunks = mtmd_input_chunks_init() else { throw EngineError.imageFailed("图片处理失败") }
+            guard let chunks = mtmd_input_chunks_init() else { throw EngineError.imageFailed("图片处理失败", .init(key: "image_process")) }
             defer { mtmd_input_chunks_free(chunks) }
             let rc: Int32 = prompt.withCString { cstr in
                 var text = mtmd_input_text(text: cstr, text_len: strlen(cstr), add_special: addSpecial, parse_special: true)
                 let bitmaps: [OpaquePointer?] = [bitmap]
                 return bitmaps.withUnsafeBufferPointer { mtmd_tokenize(v, chunks, &text, $0.baseAddress, 1) }
             }
-            guard rc == 0 else { throw EngineError.imageFailed("图片处理失败（\(rc)）") }
+            guard rc == 0 else { throw EngineError.imageFailed("图片处理失败（\(rc)）", .init(key: "image_process_rc", params: ["rc": String(rc)])) }
             stats.promptTokens = Int(nPast) + Int(mtmd_helper_get_n_tokens(chunks))
-            guard stats.promptTokens < Int(nCtx) - 64 else { throw EngineError.badRequest("题目或图片太大，超出了模型的上下文长度") }
+            guard stats.promptTokens < Int(nCtx) - 64 else { throw EngineError.badRequest("题目或图片太大，超出了模型的上下文长度", .init(key: "too_long_image")) }
             var newPast: llama_pos = 0
             guard mtmd_helper_eval_chunks(v, ctx, chunks, nPast, 0, 512, true, &newPast) == 0 else {
-                throw EngineError.decodeFailed("处理图片和题目时出错")
+                throw EngineError.decodeFailed("处理图片和题目时出错", .init(key: "decode_image"))
             }
             nPast = newPast
         } else {
             let tokens = tokenize(vocab, prompt, addSpecial: addSpecial)
             stats.promptTokens = Int(nPast) + tokens.count
-            guard stats.promptTokens < Int(nCtx) - 64 else { throw EngineError.badRequest("题目太长，超出了模型的上下文长度") }
+            guard stats.promptTokens < Int(nCtx) - 64 else { throw EngineError.badRequest("题目太长，超出了模型的上下文长度", .init(key: "too_long")) }
             var i = 0
             while i < tokens.count {
                 if isCancelled(req.requestId) { throw EngineError.cancelled }
                 let part = Array(tokens[i..<min(i + 512, tokens.count)])
                 let last = i + part.count == tokens.count
-                guard decode(part, at: nPast, batch: &batch, logitsLast: last) else { throw EngineError.decodeFailed("处理题目时出错") }
+                guard decode(part, at: nPast, batch: &batch, logitsLast: last) else { throw EngineError.decodeFailed("处理题目时出错", .init(key: "decode_prompt")) }
                 nPast += Int32(part.count)
                 i += part.count
             }
@@ -398,7 +424,7 @@ final class LlamaEngine {
                     let close = "\n\nConsidering the limited time by the user, I have to give the solution based on the thinking directly now.\n</think>\n\n"
                     let forced = tokenize(vocab, close, addSpecial: false)
                     guard Int(nPast) + forced.count + 16 < Int(nCtx) else { break }
-                    guard decode(forced, at: nPast, batch: &batch, logitsLast: true) else { throw EngineError.decodeFailed("生成时出错") }
+                    guard decode(forced, at: nPast, batch: &batch, logitsLast: true) else { throw EngineError.decodeFailed("生成时出错", .init(key: "decode_generate")) }
                     nPast += Int32(forced.count)
                     forced.forEach { sampler.acceptForced($0) }
                     emitter.add(close)
@@ -415,7 +441,7 @@ final class LlamaEngine {
             bytes = rest
             if !text.isEmpty { emitter.add(text) }
             if nPast + 1 >= nCtx { break }
-            guard decode([token], at: nPast, batch: &batch, logitsLast: true) else { throw EngineError.decodeFailed("生成时出错") }
+            guard decode([token], at: nPast, batch: &batch, logitsLast: true) else { throw EngineError.decodeFailed("生成时出错", .init(key: "decode_generate")) }
             nPast += 1
         }
         if !bytes.isEmpty { emitter.add(String(decoding: bytes, as: UTF8.self)) }
@@ -497,7 +523,7 @@ final class LlamaEngine {
         while i < tokens.count {
             if isCancelled(requestId) { throw EngineError.cancelled }
             let part = Array(tokens[i..<min(i + 512, tokens.count)])
-            guard decode(part, at: Int32(i), batch: &batch, logitsLast: false) else { throw EngineError.decodeFailed("处理系统提示时出错") }
+            guard decode(part, at: Int32(i), batch: &batch, logitsLast: false) else { throw EngineError.decodeFailed("处理系统提示时出错", .init(key: "decode_system")) }
             i += part.count
         }
         let n = Int32(tokens.count)
@@ -597,7 +623,7 @@ final class Sampler {
         if let text, !text.isEmpty {
             guard let g = llama_sampler_init_grammar(vocab, text, "root") else {
                 llama_sampler_free(chain)
-                throw EngineError.badRequest("输出格式的语法无效")
+                throw EngineError.badRequest("输出格式的语法无效", .init(key: "bad_grammar"))
             }
             grammar = g
         } else {
