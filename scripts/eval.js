@@ -167,6 +167,9 @@ async function evalProblem(model, pipeline, p, doOcr) {
   r.source = best.source;
   r.commands = firstCommands;
   r.finalCommands = best.commands;
+  // 说明文字（2026-12-03 任务四加，leader 17:50 第 5 条：只多存字段，不改流程）：最后采用的那一版的题意分析，
+  // 即模型 JSON 里除 commands 以外的字段（title、knowns、goal、layout、insight 等，中文原文），用来人工核对“说明没错”
+  if (best.analysis) { const { commands: _c, ...text } = best.analysis; r.analysis = text; }
   r.finalErrors = best.errors.length;
   r.finalOk = best.errors.length === 0 && best.drawable;
   r.checks = runChecks(best.scene, p.checks);

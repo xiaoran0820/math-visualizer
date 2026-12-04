@@ -25,6 +25,36 @@ const ANALYSIS = JSON.stringify({
 const REPAIR = JSON.stringify({ commands: ['ShowAxes(false)', 'A = (0, 4)', 'B = (-3, 0)', 'C = (3, 0)', 'Polygon(A, B, C)', 'D = Midpoint(B, C)', 'Segment(A, D) #aux', 'E = Foot(D, Line(A, C))', 'Segment(D, E) #hl', 'Angle(D, E, C)', 'Text("DE = {Distance(D, E)}", (1.6, 4.3))'] });
 const SOLVE_THINK = '先连接 AD，利用三线合一得到 AD⊥BC，再用面积法……';
 const SOLVE = '**思路**：三线合一 + 面积法。\n\n1. $AD\\perp BC$，$AD=4$；\n2. $DE=\\dfrac{AD\\cdot DC}{AC}=\\dfrac{12}{5}$。\n\n**答案**：$DE=\\dfrac{12}{5}$（模拟）';
+// 解题思路按界面语言（日文、英文的系统提示见 public/lib/prompts.js 的 SOLVE_SYSTEM_JA / SOLVE_SYSTEM_EN）
+const SOLVE_JA = '**方針**：二等辺三角形の性質と、面積の 2 通りの表し方。\n\n1. $AD\\perp BC$、$AD=4$。\n2. $DE=\\dfrac{AD\\cdot DC}{AC}=\\dfrac{12}{5}$。\n\n**答え**：$DE=\\dfrac{12}{5}$（モック）';
+const SOLVE_EN = '**Idea**: in an isosceles triangle the median is an altitude; then write the area two ways.\n\n1. $AD\\perp BC$, $AD=4$.\n2. $DE=\\dfrac{AD\\cdot DC}{AC}=\\dfrac{12}{5}$.\n\n**Answer**: $DE=\\dfrac{12}{5}$ (mock)';
+
+// 翻译（第二档多语言）：模拟模型自己写的那几句有现成的译文，其余的文字前面加个标记，公式和占位符原样保留
+const MOCK_TR = {
+  ja: {
+    '等腰三角形中的垂线段（模拟）': '二等辺三角形の中の垂線（モック）',
+    '$AB=AC=5$，$BC=6$': '$AB=AC=5$、$BC=6$',
+    '$D$ 为 $BC$ 中点': '$D$ は $BC$ の中点',
+    '$DE\\perp AC$ 于点 $E$': '$DE\\perp AC$、垂線の足は $E$',
+    '求 $DE$ 的长': '$DE$ の長さを求める',
+    'B(-3,0)、C(3,0)，AD=4，所以 A(0,4)。': 'B(-3,0)、C(3,0)、AD=4 なので A(0,4)。',
+    '这是模拟模型的输出，用于测试界面流程。': 'これはモックモデルの出力で、画面の流れを試すためのものです。',
+  },
+  en: {
+    '等腰三角形中的垂线段（模拟）': 'A perpendicular in an isosceles triangle (mock)',
+    '$AB=AC=5$，$BC=6$': '$AB=AC=5$, $BC=6$',
+    '$D$ 为 $BC$ 中点': '$D$ is the midpoint of $BC$',
+    '$DE\\perp AC$ 于点 $E$': '$DE\\perp AC$, with foot $E$',
+    '求 $DE$ 的长': 'Find the length of $DE$',
+    'B(-3,0)、C(3,0)，AD=4，所以 A(0,4)。': 'B(-3,0), C(3,0), AD=4, so A(0,4).',
+    '这是模拟模型的输出，用于测试界面流程。': 'This is mock output for testing the interface.',
+  },
+};
+function mockTranslate(user, lang) {
+  const payload = JSON.parse(user.slice(user.indexOf('\n') + 1));
+  const tr = (v) => MOCK_TR[lang][v] ?? `${lang === 'ja' ? '【訳】' : '[EN] '}${v}`;
+  return JSON.stringify(Object.fromEntries(Object.entries(payload).map(([k, v]) => [k, Array.isArray(v) ? v.map(tr) : tr(v)])));
+}
 
 function chunks(s, n = 6) {
   const out = [];
@@ -46,6 +76,10 @@ const server = http.createServer((req, res) => {
     let think = '', text;
     if (system.includes('识别助手')) text = OCR_SHORT && !String(p.messages?.[1]?.content).includes(OCR_RETRY_HINT) ? '【图形】没有图形。' : OCR;
     else if (system.includes('数学老师')) { think = SOLVE_THINK; text = SOLVE; }
+    else if (system.includes('数学の先生')) { think = SOLVE_THINK; text = SOLVE_JA; }
+    else if (system.includes('math teacher')) { think = SOLVE_THINK; text = SOLVE_EN; }
+    else if (system.includes('数学の翻訳者')) text = mockTranslate(p.messages?.[1]?.content || '', 'ja');
+    else if (system.includes('math translator')) text = mockTranslate(p.messages?.[1]?.content || '', 'en');
     else if (p.format?.properties?.title) text = ANALYSIS;
     else text = REPAIR;
     res.writeHead(200, { 'Content-Type': 'application/x-ndjson' });
