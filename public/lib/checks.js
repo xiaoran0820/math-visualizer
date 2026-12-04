@@ -47,6 +47,7 @@ export function findPoint(scene, name) {
 const P3 = (p) => G.pt(p.x, p.y, p.z || 0);
 const len = (a, b) => G.dist(P3(a), P3(b));
 const fmt = (x, d = 2) => (Number.isInteger(x) ? String(x) : Number(x.toFixed(d)).toString());
+export const fmtNum = fmt; // 界面用各种语言描述条件时，数字的写法和这里一致
 const seg = (pair) => pair.join('');
 
 function curveDistance(v, P, scale) {
@@ -146,21 +147,21 @@ function checkCurve(scene, c) {
     const v = scene.values[name];
     if (typeof v === 'number' && Number.isFinite(v)) defs.push(`${name} = ${v}`);
     else if (c.params && c.params[name] !== undefined) defs.push(`${name} = ${c.params[name]}`);
-    else return { ok: false, detail: `图中没有参数 ${name}` };
+    else return { ok: false, detail: `图中没有参数 ${name}`, ui: ['noParam', { name }] };
   }
   const ref = referenceValue([...defs, c.src]);
   const pts = c.domain && ref?.T === 'function' ? sampleOn(ref, c.domain) : samplePoints(ref);
-  if (pts.length < 2) return { ok: false, detail: '这条方程画不出图像' };
+  if (pts.length < 2) return { ok: false, detail: '这条方程画不出图像', ui: ['eqNoGraph', {}] };
   const curves = scene.objects.map((o) => o.value).filter((v) => v && CURVE_TYPES.includes(v.T));
   const ok = curves.some((v) => pts.every((P) => onCurve(v, P)));
-  return { ok, detail: ok ? '已画出' : '图中没有这条曲线' };
+  return { ok, detail: ok ? '已画出' : '图中没有这条曲线', ui: [ok ? 'drawn' : 'noCurve', {}] };
 }
 
 function checkRegion(scene, c) {
   const regions = scene.objects.map((o) => o.value).filter((v) => v && v.T === 'region');
-  if (!regions.length) return { ok: false, detail: '图中没有画出区域' };
+  if (!regions.length) return { ok: false, detail: '图中没有画出区域', ui: ['noRegion', {}] };
   const ref = referenceValue([`Region(${c.src})`]);
-  if (!ref || ref.T !== 'region') return { ok: false, detail: '不等式无法解析' };
+  if (!ref || ref.T !== 'region') return { ok: false, detail: '不等式无法解析', ui: ['ineqUnparsable', {}] };
   // 在网格上比较“是否在区域内”：交集 / 并集 ≥ 95%（网格错开整数，避免点正好落在边界上）
   const iou = (v, R, n) => {
     let inter = 0, uni = 0, inRef = 0;
@@ -179,7 +180,8 @@ function checkRegion(scene, c) {
     if (r.inRef < 30) r = iou(v, 60, 60);
     best = Math.max(best, r.iou);
   }
-  return { ok: best >= 0.95, detail: best >= 0.95 ? '已画出' : `图中的区域与不等式组不一致（重合 ${Math.round(best * 100)}%）` };
+  const pct = Math.round(best * 100);
+  return { ok: best >= 0.95, detail: best >= 0.95 ? '已画出' : `图中的区域与不等式组不一致（重合 ${pct}%）`, ui: best >= 0.95 ? ['drawn', {}] : ['regionMismatch', { pct }] };
 }
 
 // 表格单元格里的数：0.18、9/13、≈0.402、-1/3
@@ -191,23 +193,28 @@ function cellNumber(s) {
   return m ? Number(t) : null;
 }
 
+// detail 是中文原文：显示在“核对题目条件”里、原样发给模型修正、写进评测结果，一字不改。
+// 另外记一份 ui = [键, 参数]（不可枚举，不进 JSON），界面按语言显示（public/lib/i18n/ 里的 check.* 文字）。
+const withUi = (r, ui) => Object.defineProperty(r, 'ui', { value: ui, enumerable: false });
+
 export function runCheck(scene, c) {
   const pts = (names) => names.map((n) => findPoint(scene, n));
-  const lack = (arr, names) => `缺少点 ${names.filter((n, i) => !arr[i]).join('、')}`;
-  let ok = false, detail = '';
+  let ok = false, detail = '', ui = null;
+  const say = (key, params, zh) => { ui = [key, params]; return zh; };
+  const lack = (arr, names) => { const miss = names.filter((n, i) => !arr[i]); return say('missingPoints', { names: miss }, `缺少点 ${miss.join('、')}`); };
   try {
     switch (c.type) {
-      case 'mode': ok = scene.mode === c.value; detail = scene.mode === '3d' ? '图是立体图' : '图是平面图'; break;
+      case 'mode': ok = scene.mode === c.value; detail = scene.mode === '3d' ? say('mode3d', {}, '图是立体图') : say('mode2d', {}, '图是平面图'); break;
       case 'kind': {
         const n = scene.objects.filter((o) => (c.kind === 'slider' ? o.role === 'slider' : o.value && o.value.T === c.kind)).length;
-        ok = n >= (c.min || 1); detail = c.kind === 'row' ? (n ? `表格有 ${n} 行` : '图中没有表格') : `${n}`;
+        ok = n >= (c.min || 1); detail = c.kind === 'row' ? (n ? say('tableRows', { n }, `表格有 ${n} 行`) : say('noTable', {}, '图中没有表格')) : say('count', { n }, `${n}`);
         break;
       }
       case 'dist': {
         const ps = pts([c.a, c.b]);
         if (!ps[0] || !ps[1]) { detail = lack(ps, [c.a, c.b]); break; }
         const d = len(ps[0], ps[1]);
-        ok = Math.abs(d - c.value) <= REL * c.value; detail = `图中 ${c.a}${c.b} = ${fmt(d)}`;
+        ok = Math.abs(d - c.value) <= REL * c.value; detail = say('figDist', { seg: `${c.a}${c.b}`, d: fmt(d) }, `图中 ${c.a}${c.b} = ${fmt(d)}`);
         break;
       }
       case 'equal': {
@@ -217,14 +224,15 @@ export function runCheck(scene, c) {
         const ls = c.segs.map(([x, y]) => len(findPoint(scene, x), findPoint(scene, y)));
         const m = ls.reduce((s, l) => s + l, 0) / ls.length;
         ok = m > 1e-9 && ls.every((l) => Math.abs(l - m) <= REL * m);
-        detail = `图中 ${c.segs.map((s, i) => `${seg(s)} = ${fmt(ls[i])}`).join('，')}`;
+        const items = c.segs.map((s, i) => [seg(s), fmt(ls[i])]);
+        detail = say('figLens', { items }, `图中 ${items.map(([g, l]) => `${g} = ${l}`).join('，')}`);
         break;
       }
       case 'angle': {
         const ps = pts(c.pts);
         if (ps.some((p) => !p)) { detail = lack(ps, c.pts); break; }
         const d = G.angleDeg(P3(ps[0]), P3(ps[1]), P3(ps[2]));
-        ok = Math.abs(d - c.deg) <= DEG; detail = `图中 ∠${c.pts.join('')} = ${fmt(d, 1)}°`;
+        ok = Math.abs(d - c.deg) <= DEG; detail = say('figAngle', { name: c.pts.join(''), d: fmt(d, 1) }, `图中 ∠${c.pts.join('')} = ${fmt(d, 1)}°`);
         break;
       }
       case 'perp': case 'parallel': {
@@ -237,7 +245,7 @@ export function runCheck(scene, c) {
         const ang = (Math.acos(Math.min(1, cos)) * 180) / Math.PI;
         if (c.type === 'perp') ok = cos < 0.03;
         else ok = G.vlen(G.vcross(u, w)) / nn < 0.03;
-        detail = `图中夹角 ${fmt(ang, 1)}°`;
+        detail = say('figBetween', { d: fmt(ang, 1) }, `图中夹角 ${fmt(ang, 1)}°`);
         break;
       }
       case 'collinear': {
@@ -245,7 +253,7 @@ export function runCheck(scene, c) {
         if (ps.some((p) => !p)) { detail = lack(ps, c.pts); break; }
         const u = G.vsub(P3(ps[1]), P3(ps[0])), w = G.vsub(P3(ps[2]), P3(ps[0]));
         const s = G.vlen(G.vcross(u, w)) / ((G.vlen(u) * G.vlen(w)) || 1);
-        ok = s < 0.03; detail = ok ? '在直线上' : `${c.pts[1]} 不在直线 ${c.pts[0]}${c.pts[2]} 上`;
+        ok = s < 0.03; detail = ok ? say('onLine', {}, '在直线上') : say('notOnLine', { p: c.pts[1], line: `${c.pts[0]}${c.pts[2]}` }, `${c.pts[1]} 不在直线 ${c.pts[0]}${c.pts[2]} 上`);
         break;
       }
       case 'midpoint': {
@@ -254,111 +262,115 @@ export function runCheck(scene, c) {
         if (ps.some((p) => !p)) { detail = lack(ps, names); break; }
         const mid = G.lerp(P3(ps[1]), P3(ps[2]), 0.5);
         const off = G.dist(P3(ps[0]), mid);
-        ok = off <= REL * (len(ps[1], ps[2]) || 1); detail = ok ? '是中点' : `${c.m} 离 ${seg(c.of)} 的中点还差 ${fmt(off)}`;
+        ok = off <= REL * (len(ps[1], ps[2]) || 1); detail = ok ? say('isMidpoint', {}, '是中点') : say('midOff', { m: c.m, seg: seg(c.of), d: fmt(off) }, `${c.m} 离 ${seg(c.of)} 的中点还差 ${fmt(off)}`);
         break;
       }
       case 'at': {
         const p = findPoint(scene, c.p);
-        if (!p) { detail = `缺少点 ${c.p}`; break; }
+        if (!p) { detail = lack([p], [c.p]); break; }
         const target = G.pt(c.x, c.y, c.z || 0);
         const off = G.dist(P3(p), target);
-        ok = off <= 0.02 * (1 + G.vlen(target)); detail = `图中 ${c.p}(${fmt(p.x)}, ${fmt(p.y)}${p.z !== undefined ? `, ${fmt(p.z)}` : ''})`;
+        ok = off <= 0.02 * (1 + G.vlen(target));
+        const coords = `${fmt(p.x)}, ${fmt(p.y)}${p.z !== undefined ? `, ${fmt(p.z)}` : ''}`;
+        detail = say('figPoint', { p: c.p, coords }, `图中 ${c.p}(${coords})`);
         break;
       }
       case 'circle': {
         const O = c.center ? findPoint(scene, c.center) : null;
-        if (c.center && !O) { detail = `缺少点 ${c.center}`; break; }
+        if (c.center && !O) { detail = lack([O], [c.center]); break; }
         const cs = scene.objects.map((o) => o.value).filter((v) => v && (v.T === 'circle' || v.T === 'arc' || v.T === 'sector'));
         const match = cs.filter((v) => !O || G.dist(P3(v.c), P3(O)) <= 0.02 * (1 + c.r));
         ok = match.some((v) => Math.abs(v.r - c.r) <= REL * c.r);
-        detail = ok ? '已画出' : match.length ? `图中半径为 ${fmt(match[0].r)}` : (O ? `图中没有以 ${c.center} 为圆心的圆` : '图中没有这样的圆');
+        detail = ok ? say('drawn', {}, '已画出') : match.length ? say('figRadius', { r: fmt(match[0].r) }, `图中半径为 ${fmt(match[0].r)}`)
+          : (O ? say('noCircleAt', { c: c.center }, `图中没有以 ${c.center} 为圆心的圆`) : say('noSuchCircle', {}, '图中没有这样的圆'));
         break;
       }
       case 'onCircle': {
         const ps = pts([c.p, c.center]);
         if (!ps[0] || !ps[1]) { detail = lack(ps, [c.p, c.center]); break; }
         const cs = scene.objects.map((o) => o.value).filter((v) => v && (v.T === 'circle' || v.T === 'arc') && G.dist(P3(v.c), P3(ps[1])) <= 0.02 * (1 + v.r));
-        if (!cs.length) { detail = `图中没有以 ${c.center} 为圆心的圆`; break; }
+        if (!cs.length) { detail = say('noCircleAt', { c: c.center }, `图中没有以 ${c.center} 为圆心的圆`); break; }
         ok = cs.some((v) => Math.abs(len(ps[0], ps[1]) - v.r) <= REL * v.r);
-        detail = ok ? '在圆上' : `${c.p} 不在圆上`;
+        detail = ok ? say('onCircle', {}, '在圆上') : say('notOnCircle', { p: c.p }, `${c.p} 不在圆上`);
         break;
       }
       case 'solid': {
         const ss = scene.objects.map((o) => o.value).filter((v) => v && v.T === c.kind);
-        if (!ss.length) { detail = `图中没有${{ cylinder: '圆柱', cone: '圆锥', sphere: '球' }[c.kind] || c.kind}`; break; }
+        if (!ss.length) { detail = say('noSolid', { kind: c.kind }, `图中没有${{ cylinder: '圆柱', cone: '圆锥', sphere: '球' }[c.kind] || c.kind}`); break; }
         const h = (v) => (v.a && v.b ? G.dist(P3(v.a), P3(v.b)) : NaN);
         ok = ss.some((v) => (c.r === undefined || Math.abs(v.r - c.r) <= REL * c.r) && (c.h === undefined || Math.abs(h(v) - c.h) <= REL * c.h));
-        detail = `图中半径 ${fmt(ss[0].r)}${c.kind !== 'sphere' ? `，高 ${fmt(h(ss[0]))}` : ''}`;
+        detail = say('figSolid', { r: fmt(ss[0].r), h: c.kind !== 'sphere' ? fmt(h(ss[0])) : null }, `图中半径 ${fmt(ss[0].r)}${c.kind !== 'sphere' ? `，高 ${fmt(h(ss[0]))}` : ''}`);
         break;
       }
       case 'moving': {
         const p = findPoint(scene, c.p);
         const sliders = scene.objects.filter((o) => o.role === 'slider').length;
         ok = !!p && sliders > 0;
-        detail = !p ? `缺少点 ${c.p}` : sliders ? '有滑块' : '没有用滑块控制动点';
+        detail = !p ? lack([p], [c.p]) : sliders ? say('hasSlider', {}, '有滑块') : say('noSlider', {}, '没有用滑块控制动点');
         break;
       }
       case 'cells': {
         const nums = scene.objects.filter((o) => o.value?.T === 'row').flatMap((o) => o.value.cells).map(cellNumber).filter((x) => x !== null);
         const missing = c.values.filter((v) => !nums.some((x) => Math.abs(x - v) <= 1e-3 * (1 + Math.abs(v))));
         ok = nums.length > 0 && missing.length === 0;
-        detail = !nums.length ? '没有表格' : missing.length ? `表格里没有 ${missing.join('、')}` : '表格里的数对';
+        detail = !nums.length ? say('noTableCells', {}, '没有表格') : missing.length ? say('cellsMissing', { values: missing }, `表格里没有 ${missing.join('、')}`) : say('cellsOk', {}, '表格里的数对');
         break;
       }
       case 'point': {
         const target = G.pt(c.at[0], c.at[1], c.at[2] || 0);
         const tol = 0.02 * (1 + G.vlen(target));
         ok = scene.objects.some((o) => o.value?.T === 'point' && G.dist(P3(o.value), target) <= tol);
-        detail = ok ? '有这个点' : '图中没有这个点';
+        detail = ok ? say('hasPoint', {}, '有这个点') : say('noPoint', {}, '图中没有这个点');
         break;
       }
       case 'onCurve': {
         const p = findPoint(scene, c.p);
-        if (!p) { detail = `缺少点 ${c.p}`; break; }
+        if (!p) { detail = lack([p], [c.p]); break; }
         const ref = referenceValue([c.src]);
-        if (!ref) { detail = '方程无法解析'; break; }
+        if (!ref) { detail = say('eqUnparsable', {}, '方程无法解析'); break; }
         ok = onCurve(ref, G.pt(p.x, p.y));
-        detail = ok ? `${c.p} 在曲线上` : `${c.p} 不在曲线上`;
+        detail = ok ? say('onCurve', { p: c.p }, `${c.p} 在曲线上`) : say('notOnCurve', { p: c.p }, `${c.p} 不在曲线上`);
         break;
       }
       case 'shape': {
         const polys = scene.objects.map((o) => o.value).filter((v) => v && v.T === 'polygon');
         ok = polys.some((v) => isRegular(v.pts, c.n, c.side));
-        detail = ok ? '有这个正多边形' : `${polys.length} 个多边形，没有符合的`;
+        detail = ok ? say('hasRegular', {}, '有这个正多边形') : say('noRegular', { n: polys.length }, `${polys.length} 个多边形，没有符合的`);
         break;
       }
       case 'plain': {
         const figs = scene.objects.filter((o) => o.value && FIGURES.includes(o.value.T)).length;
-        ok = figs === 0; detail = ok ? '没有画无关的图形' : `画了 ${figs} 个图形`;
+        ok = figs === 0; detail = ok ? say('plainOk', {}, '没有画无关的图形') : say('plainBad', { n: figs }, `画了 ${figs} 个图形`);
         break;
       }
       case 'any': {
         const rs = c.of.map((x) => runCheck(scene, x));
         const hit = rs.find((r) => r.ok);
-        ok = !!hit; detail = hit ? hit.detail : rs.map((r) => r.detail).join('；');
+        ok = !!hit;
+        if (hit) { detail = hit.detail; ui = hit.ui; } else detail = say('any', { parts: rs.map((r) => r.ui || ['raw', { text: r.detail }]) }, rs.map((r) => r.detail).join('；'));
         break;
       }
-      case 'curve': ({ ok, detail } = checkCurve(scene, c)); break;
-      case 'region': ({ ok, detail } = checkRegion(scene, c)); break;
+      case 'curve': ({ ok, detail, ui } = checkCurve(scene, c)); break;
+      case 'region': ({ ok, detail, ui } = checkRegion(scene, c)); break;
       case 'fn': {
         const fns = scene.objects.map((o) => o.value).filter((v) => v && (v.T === 'function' || v.T === 'line'));
         ok = fns.some((v) => c.at.every(([x, y]) => curveDistance(v, G.pt(x, y), Math.abs(y))));
-        detail = `${fns.length} 个函数/直线`;
+        detail = say('fnCount', { n: fns.length }, `${fns.length} 个函数/直线`);
         break;
       }
       case 'through': {
         const curves = scene.objects.map((o) => o.value).filter((v) => v && ['function', 'line', 'circle', 'implicit', 'curve', 'arc'].includes(v.T));
         const n = curves.filter((v) => c.pts.every(([x, y]) => curveDistance(v, G.pt(x, y), 1))).length;
-        ok = n >= (c.count || 1); detail = `${n}/${curves.length}`;
+        ok = n >= (c.count || 1); detail = say('ratio', { n, m: curves.length }, `${n}/${curves.length}`);
         break;
       }
-      default: detail = '未知的检验类型';
+      default: detail = say('unknownType', {}, '未知的检验类型');
     }
   } catch (e) {
     ok = false;
-    detail = `检验出错：${e.message}`;
+    detail = say('checkError', { msg: String(e.message) }, `检验出错：${e.message}`);
   }
-  return { type: c.type, ok, detail };
+  return withUi({ type: c.type, ok, detail }, ui);
 }
 
 export function runChecks(scene, checks) {

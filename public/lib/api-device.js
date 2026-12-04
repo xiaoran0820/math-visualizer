@@ -10,8 +10,9 @@
 // 在电脑浏览器里调试时，可以用下面的 createOllamaDevicePlugin 代替（用 schema 约束）。
 import {
   OCR_SYSTEM, ocrUserText, analyzeSystemFor, ANALYZE_SYSTEM_TUNED, ANALYSIS_SCHEMA, analyzeUserText,
-  REPAIR_SCHEMA, repairUserText, SOLVE_SYSTEM, solveUserText,
+  REPAIR_SCHEMA, repairUserText, solveSystemFor, solveUserText, translateSystemFor, translateUserText,
 } from './prompts.js';
+import { translateSchema } from './translate.js';
 import { schemaToGbnf } from './gbnf.js';
 import { ApiError } from './api.js';
 
@@ -36,7 +37,8 @@ export function createDeviceApi({ plugin, model }) {
       onEvent({ t: 'done', stats: res?.stats || {} });
     } catch (e) {
       if (signal?.aborted) throw new DOMException('已取消', 'AbortError');
-      throw e instanceof ApiError ? e : new ApiError(e?.message || String(e), e?.code || 'device_error');
+      // 原生插件的报错：中文原文在 message，界面用的键和参数在 data（Capacitor 的 call.reject 第 4 个参数）
+      throw e instanceof ApiError ? e : new ApiError(e?.message || String(e), e?.code || 'device_error', e?.data?.key || e?.key || null, e?.data?.params || e?.params || {});
     } finally {
       signal?.removeEventListener('abort', onAbort);
       sub.remove();
@@ -65,12 +67,13 @@ export function createDeviceApi({ plugin, model }) {
     kind: 'device',
     async health() {
       let st;
-      try { st = await plugin.status(); } catch (e) { st = { ready: false, error: e.message }; }
+      try { st = await plugin.status(); } catch (e) { st = { ready: false, error: e.message, errorKey: e?.data?.key || e?.key }; }
       return {
         apiVersion: 1, provider: 'device', connected: !!st.ready,
         models: (st.models || [st.model || model]).filter(Boolean).map((name) => ({ name, vision: true })),
         defaultModel: st.model || model, configuredModel: model,
         local: true, endpointHost: '本机', error: st.ready ? undefined : st.error || '本机模型还没有准备好',
+        errorKey: st.ready ? undefined : st.errorKey || (st.error ? undefined : 'device_not_ready'), errorParams: st.errorParams,
       };
     },
     recognize: async ({ image, hint, model: m }, signal, onEvent) => {
@@ -98,11 +101,20 @@ export function createDeviceApi({ plugin, model }) {
     },
     // 手机上默认不“思考”：小模型思考时容易反复说同一句话、迟迟不给解答，而且慢很多（实测 2B 直接作答也能答对）。
     // 打开思考时（think: true）用 Qwen 建议的思考参数，并限制思考长度，超过或原地打转就让模型直接作答。
-    solve: ({ text, commands, model: m, think = false }, signal, onEvent) => run({
-      messages: [{ role: 'system', content: SOLVE_SYSTEM }, { role: 'user', content: solveUserText(text, commands) }],
+    // lang：解题思路按界面语言写（'zh' 默认、'ja'、'en'）
+    solve: ({ text, commands, model: m, think = false, lang = 'zh' }, signal, onEvent) => run({
+      messages: [{ role: 'system', content: solveSystemFor(lang) }, { role: 'user', content: solveUserText(text, commands, lang) }],
       maxTokens: think ? 6144 : 3072, temperature: think ? 0.6 : 0.3, think,
       ...(think ? { presencePenalty: 1.5, thinkBudget: 2048 } : {}),
     }, signal, onEvent, m || model),
+    // 题意分析和图上文字的翻译（第二档多语言）：用原模型（不加作图的 LoRA），输出格式按 payload 生成，数组个数和原文相同
+    translate: ({ payload, lang, model: m }, signal, onEvent) => {
+      const schema = translateSchema(payload);
+      return run({
+        messages: [{ role: 'system', content: translateSystemFor(lang) }, { role: 'user', content: translateUserText(payload, lang) }],
+        schema, grammar: schemaToGbnf(schema), maxTokens: 2048, temperature: 0,
+      }, signal, onEvent, m || model);
+    },
   };
 }
 
@@ -116,7 +128,7 @@ export function createOllamaDevicePlugin({ host = 'http://127.0.0.1:11434', mode
     async status() {
       const tags = await fetch(`${host}/api/tags`).then((r) => r.json());
       const models = (tags.models || []).map((m) => m.name);
-      return { ready: models.length > 0, model: model && models.includes(model) ? model : models[0], models, error: models.length ? undefined : 'Ollama 里还没有模型' };
+      return { ready: models.length > 0, model: model && models.includes(model) ? model : models[0], models, error: models.length ? undefined : 'Ollama 里还没有模型', errorKey: models.length ? undefined : 'ollama_no_models' };
     },
     async generate({ requestId, model: m, messages, schema, maxTokens, temperature, think }) {
       const ac = new AbortController();
@@ -131,7 +143,7 @@ export function createOllamaDevicePlugin({ host = 'http://127.0.0.1:11434', mode
             messages: messages.map((x) => ({ role: x.role, content: x.content, ...(x.image ? { images: [x.image] } : {}) })),
           }),
         });
-        if (!res.ok) throw new Error(`本机模型出错（${res.status}）`);
+        if (!res.ok) throw Object.assign(new Error(`本机模型出错（${res.status}）`), { key: 'device_status', params: { status: res.status } });
         const reader = res.body.getReader();
         const dec = new TextDecoder();
         let buf = '', stats = {};
@@ -145,7 +157,7 @@ export function createOllamaDevicePlugin({ host = 'http://127.0.0.1:11434', mode
             buf = buf.slice(i + 1);
             if (!line) continue;
             const d = JSON.parse(line);
-            if (d.error) throw new Error(d.error);
+            if (d.error) throw Object.assign(new Error(d.error), { key: 'llm_error', params: { msg: String(d.error) } });
             if (d.message?.thinking) emit({ requestId, text: d.message.thinking, thinking: true });
             if (d.message?.content) emit({ requestId, text: d.message.content });
             if (d.done) stats = { outputTokens: d.eval_count, tokensPerSecond: d.eval_duration ? d.eval_count / (d.eval_duration / 1e9) : undefined };

@@ -60,21 +60,52 @@ const SHAPE3 = '等边三角形|正三角形|等腰直角三角形|等腰三角�
 const PARALLELOGRAM_LIKE = new Set(['正方形', '矩形', '长方形', '平行四边形', '菱形']);
 // 注意“球”：概率题里的红球、白球不是立体图形，只认球体、球面、外接球这类说法
 const SOLID_WORDS = /正方体|长方体|棱锥|棱柱|圆柱|圆锥|球(?:体|面|心)|外接球|内切球|棱切球|球的(?:表面积|体积|半径|截面)|半径(?:为|是)[^，。；]{0,10}的球|四面体|平面\s*[A-Z]|异面直线|二面角|立体|(?<!样本|事件)空间|(?<!標本)空間|立方体|直方体|角錐|角柱|円錐|円柱/;  // 「样本空间」「標本空間」是概率里的说法；后面几个是日文写法
+// 英文写法（2026-11-20 做英文界面时发现）：没有这些词时，英文的立体几何题会被加上“画成平面图”，正确的立体图反而判成不符合。
+// 只认明确的说法：cube 后面不能是 root（cube root 是开立方），plane 后面要跟点名（plane ABC），单独的 plane 多半是“坐标平面”。
+const SOLID_WORDS_EN = /\b(?:cube(?!\s+roots?\b)|cuboid|prism|pyramid|tetrahedron|cylinder|cone|sphere|hemisphere|skew lines|dihedral angle)s?\b|\bplanes?\s+[A-Z]{3}/i;
+
+// 选择题的选项不是题目条件（2026-12-03 任务四记的：选项 D 的方程被当成已知曲线、由程序补画进图里，
+// 选项 A 里的 b = -1 被当成已知参数，选项里的“中位数、方差”被要求画表格）。
+// 认法：某一行行首是“A.”（或“A．”“A、”“(A)”），后面依次还有行首的 B、C、D，就把“A.”那一行起到末尾都去掉（有几处时取最后一处，选项在末尾）。
+// 只认行首，免得把“点 A、B、C、D”这样的点名当成选项；12-01 练过的 948 道里，带选项的 241 道都是行首“A.”的写法。
+const CHOICE_MARK = (L) => new RegExp(`^[ \\t]*(?:[(（]${L}[)）]|${L}[ \\t]*[.．、:：])`, 'gm');
+const followedByBCD = (s, pos) => {
+  for (const L of ['B', 'C', 'D']) {
+    const re = CHOICE_MARK(L);
+    re.lastIndex = pos;
+    const m = re.exec(s);
+    if (!m) return false;
+    pos = m.index + m[0].length;
+  }
+  return true;
+};
+export function stripChoiceOptions(text) {
+  const s = String(text ?? '');
+  let cut = -1;
+  for (const a of s.matchAll(CHOICE_MARK('A'))) if (followedByBCD(s, a.index + a[0].length)) cut = a.index;
+  return cut < 0 ? s : s.slice(0, cut).replace(/\s+$/, '');
+}
 
 /**
  * 从题目文字提取条件。
+ * @param {string} text
+ * @param {{ stripChoices?: boolean }} [opts] stripChoices：先去掉选择题的选项（pipeline.js 的开关，默认关）
  * @returns {{ facts: Array<{check: object, desc: string, kind: string}>, polygons: Array<{type: string, v: string[]}>, params: object }}
  */
-export function extractFacts(text) {
+export function extractFacts(text, { stripChoices = false } = {}) {
+  if (stripChoices) text = stripChoiceOptions(text);
   // 识别结果末尾的「【图形】」是模型对原图的描述，不一定准确，只用题目本身的文字
   const s = normalizeProblemText(String(text || '').replace(/【图形】[\s\S]*$/, ''));
   const facts = [];
   const seen = new Set();
-  const add = (check, kind, desc) => {
+  // desc 是中文原文（显示在“核对题目条件”里，不满足时原样发给模型）；ui 只给界面按语言显示，不可枚举、不进 JSON
+  const add = (check, kind, desc, ui) => {
     const key = JSON.stringify(check);
     if (seen.has(key)) return;
     seen.add(key);
-    facts.push({ check, kind, desc: desc || describeCheck(check) });
+    const fact = { check, kind, desc: desc || describeCheck(check) };
+    if (ui) Object.defineProperty(fact, 'ui', { value: ui });
+    facts.push(fact);
   };
   const dist = (a, b, n) => add({ type: 'dist', a, b, value: n.value, ...(n.text !== String(n.value) ? { valueText: n.text } : {}) }, 'measure');
   const equal = (segs) => add({ type: 'equal', segs }, 'measure');
@@ -258,14 +289,14 @@ export function extractFacts(text) {
 
   // ---- 平面图还是立体图 ----
   // 题目给出的点有三个坐标，也是立体图
-  if (SOLID_WORDS.test(s) || facts.some((f) => f.check.type === 'at' && f.check.z !== undefined)) add({ type: 'mode', value: '3d' }, 'mode');
+  if (SOLID_WORDS.test(s) || SOLID_WORDS_EN.test(s) || facts.some((f) => f.check.type === 'at' && f.check.z !== undefined)) add({ type: 'mode', value: '3d' }, 'mode');
   else if (facts.length) add({ type: 'mode', value: '2d' }, 'mode');
 
   // 概率、统计题应该列表格（用户 2026-11-10 的反馈：「条件概率题有的应该是列出表格更能让人理解」）。
   // 2B 常常不听提示词里的规则，改成一条要核对的条件后，没有表格时会自动请模型改、重新生成时优先选有表格的。
   // 几何概型（区间、面积）画图更合适，不加这一条。
   if (/概率|分布列|数学期望|期望值|方差|列联表|確率|期待値/.test(s) && !/几何概型|区间\s*[[(（]|面积|长度|体积|角度|任取一点|随机地?取一点|投一点|長さ|面積|体積/.test(s)) {
-    add({ type: 'kind', kind: 'row', min: 2 }, 'table', '用表格列出各种情况');
+    add({ type: 'kind', kind: 'row', min: 2 }, 'table', '用表格列出各种情况', ['tableCases', {}]);
   }
 
   // 方程里的参数如果题目给了值，记在核对条件里
@@ -421,11 +452,11 @@ function extractEquations(s, add, params, raw = s) {
         }
       }
       const desc = `${name ? `${name}：` : ''}${part}${domain ? `（${domain.trim()}）` : ''}`;
-      add({ type: 'curve', src, name: fname || null, vars: c.vars, desc }, 'curve', desc);
+      add({ type: 'curve', src, name: fname || null, vars: c.vars, desc }, 'curve', desc, ['curveEq', { name, eq: part, domain: domain ? domain.trim() : null }]);
     }
   }
   if (ineqs.length >= 2 && ineqs.some((q) => /(?<![A-Za-z])y|\dy/.test(q))) {
-    add({ type: 'region', src: ineqs.join(', '), desc: ineqs.join('，') }, 'region', `${ineqs.join('，')} 表示的区域`);
+    add({ type: 'region', src: ineqs.join(', '), desc: ineqs.join('，') }, 'region', `${ineqs.join('，')} 表示的区域`, ['regionOf', { ineqs }]);
   }
 }
 
@@ -438,7 +469,7 @@ export function verifyFacts(scene, facts) {
   const results = facts.map((fact) => {
     const r = runCheck(scene, fact.check);
     const na = fact.check.type === 'curve' && !r.ok && /^图中没有参数/.test(r.detail) && !(fact.check.vars || []).every((v) => fact.check.params?.[v] !== undefined);
-    return { fact, ok: na ? null : r.ok, detail: r.detail };
+    return Object.defineProperty({ fact, ok: na ? null : r.ok, detail: r.detail }, 'ui', { value: r.ui });
   });
   const counted = results.filter((r) => r.ok !== null);
   return { results, sat: counted.filter((r) => r.ok).length, total: counted.length };
@@ -460,6 +491,8 @@ function isLinear(v) {
   return Number.isFinite(y0) && Number.isFinite(k) && [-2.3, 1.7, 3.9].every((x) => Math.abs(v.f(x) - (y0 + k * x)) <= 1e-9 * (1 + Math.abs(y0) + Math.abs(k * x)));
 }
 const tagsOf = (line) => (String(line).match(/#[A-Za-z0-9_]+/g) || []).join(' ');
+// 补画内容的界面描述（不可枚举，不进 JSON；desc 仍是中文原文）
+const withUi = (item, ui) => (ui ? Object.defineProperty(item, 'ui', { value: ui }) : item);
 
 // 模型自己写的“普通方程”：f(x) = …、l: y = …、x^2 + y^2 = 4（不含 Function、If、Derivative，也不引用别的函数）
 function plainEquation(o, scene) {
@@ -502,7 +535,7 @@ export function completeFigure(commands, extracted) {
     const [prev, next, opp] = [p.v[(i + 3) % 4], p.v[(i + 1) % 4], p.v[(i + 2) % 4]];
     const line = `${missing[0]} = ${prev} + ${next} - ${opp}`;
     const extra = scene.objects.some((o) => o.value?.T === 'polygon' && o.value.pts.length === 4) ? [] : [`Polygon(${p.v.join(', ')})`];
-    tryChange([...cmds, line, ...extra], { src: [line, ...extra].join('；'), desc: `${p.type} ${p.v.join('')} 的顶点 ${missing[0]}` });
+    tryChange([...cmds, line, ...extra], withUi({ src: [line, ...extra].join('；'), desc: `${p.type} ${p.v.join('')} 的顶点 ${missing[0]}` }, ['addedVertex', { shape: p.type, poly: p.v.join(''), v: missing[0] }]));
   }
 
   // 2. 题目给出的方程
@@ -534,12 +567,12 @@ export function completeFigure(commands, extracted) {
       else line = `${target.auto ? '' : `${target.name}: `}${/^[a-z]\(x\) = /.test(c.src) ? `y = ${c.src.split('=').slice(1).join('=').trim()}` : body}`;
       line = `${line} ${tagsOf(target.src)}`.trim();
       const next = replaceLine(cmds, target.lineNo, line);
-      done = tryChange([...next.slice(0, target.lineNo), ...defs, ...next.slice(target.lineNo)], { src: line, desc: c.desc || c.src, replaced: target.src });
+      done = tryChange([...next.slice(0, target.lineNo), ...defs, ...next.slice(target.lineNo)], withUi({ src: line, desc: c.desc || c.src, replaced: target.src }, f.ui));
     }
     if (!done) {
       const nameFree = c.name && !scene.byName.has(c.name);
       let line = nameFree ? c.src : /^[a-z]\(x\) = /.test(c.src) ? `y = ${c.src.split('=').slice(1).join('=').trim()}` : body;
-      tryChange([...cmds, ...defs, line], { src: line, desc: c.desc || c.src });
+      tryChange([...cmds, ...defs, line], withUi({ src: line, desc: c.desc || c.src }, f.ui));
     }
   }
 
@@ -548,8 +581,8 @@ export function completeFigure(commands, extracted) {
     if (f.check.type !== 'region' || runCheck(scene, f.check).ok) continue;
     const line = `Region(${f.check.src})`;
     const wrong = scene.objects.find((o) => o.value?.T === 'region' && o.lineNo >= 0);
-    if (wrong && tryChange(replaceLine(cmds, wrong.lineNo, `${wrong.auto ? '' : `${wrong.name} = `}${line} ${tagsOf(wrong.src)}`.trim()), { src: line, desc: f.desc, replaced: wrong.src })) continue;
-    tryChange([...cmds, line], { src: line, desc: f.desc });
+    if (wrong && tryChange(replaceLine(cmds, wrong.lineNo, `${wrong.auto ? '' : `${wrong.name} = `}${line} ${tagsOf(wrong.src)}`.trim()), withUi({ src: line, desc: f.desc, replaced: wrong.src }, f.ui))) continue;
+    tryChange([...cmds, line], withUi({ src: line, desc: f.desc }, f.ui));
   }
   return { commands: cmds, added };
 }

@@ -6,10 +6,13 @@
 
 export const API_VERSION = 1;
 
+// message 是中文原文；key、params 让页面按界面语言显示（public/lib/i18n/ 里的 err.*）
 export class ApiError extends Error {
-  constructor(message, code) {
+  constructor(message, code, key = null, params = {}) {
     super(message);
     this.code = code;
+    this.key = key;
+    this.params = params || {};
   }
 }
 
@@ -22,9 +25,9 @@ export function normalizeBaseUrl(s) {
 export function createApi({ baseUrl = '' } = {}) {
   const base = normalizeBaseUrl(baseUrl);
   const url = (p) => `${base}${p}`;
-  const offline = () => new ApiError(base
-    ? `无法连接到服务 ${base}。请确认电脑上的服务正在运行（npm run lan），手机和电脑在同一个 Wi-Fi，地址和端口正确。`
-    : '无法连接到本项目的服务端，请确认 npm start 正在运行。', 'server_unreachable');
+  const offline = () => (base
+    ? new ApiError(`无法连接到服务 ${base}。请确认电脑上的服务正在运行（npm run lan），手机和电脑在同一个 Wi-Fi，地址和端口正确。`, 'server_unreachable', 'server_unreachable_base', { base })
+    : new ApiError('无法连接到本项目的服务端，请确认 npm start 正在运行。', 'server_unreachable', 'server_unreachable_local'));
 
   // 流式 POST：服务端返回 NDJSON，每行一个事件；error 事件在读完后以异常抛出
   async function streamPost(path, body, signal, onEvent) {
@@ -36,9 +39,13 @@ export function createApi({ baseUrl = '' } = {}) {
       throw offline();
     }
     if (!res.ok) {
-      let msg = `请求失败（${res.status}）`, code;
-      try { const j = await res.json(); msg = j.error || msg; code = j.code; } catch { /* 忽略 */ }
-      throw new ApiError(msg, code);
+      let msg = `请求失败（${res.status}）`, code, key = 'http_status', params = { status: res.status };
+      try {
+        const j = await res.json();
+        if (j.error) { msg = j.error; key = j.key || null; params = j.params || {}; }
+        code = j.code;
+      } catch { /* 忽略 */ }
+      throw new ApiError(msg, code, key, params);
     }
     const reader = res.body.getReader();
     const dec = new TextDecoder();
@@ -58,7 +65,7 @@ export function createApi({ baseUrl = '' } = {}) {
       while ((i = buf.indexOf('\n')) >= 0) { handle(buf.slice(0, i)); buf = buf.slice(i + 1); }
     }
     handle(buf);
-    if (err) throw new ApiError(err.message, err.code);
+    if (err) throw new ApiError(err.message, err.code, err.key || null, err.params);
   }
 
   return {
@@ -70,14 +77,15 @@ export function createApi({ baseUrl = '' } = {}) {
       } catch {
         throw offline();
       }
-      if (!res.ok) throw new ApiError(`服务返回错误（${res.status}）`, 'server_error');
+      if (!res.ok) throw new ApiError(`服务返回错误（${res.status}）`, 'server_error', 'server_status', { status: res.status });
       const h = await res.json();
-      if (h.apiVersion && h.apiVersion > API_VERSION) h.warning = '服务端版本比当前页面新，请刷新页面或更新 App。';
+      if (h.apiVersion && h.apiVersion > API_VERSION) { h.warning = '服务端版本比当前页面新，请刷新页面或更新 App。'; h.warningKey = 'server_newer'; }
       return h;
     },
     recognize: (body, signal, onEvent) => streamPost('/api/recognize', body, signal, onEvent),
     analyze: (body, signal, onEvent) => streamPost('/api/analyze', body, signal, onEvent),
     repair: (body, signal, onEvent) => streamPost('/api/repair', body, signal, onEvent),
     solve: (body, signal, onEvent) => streamPost('/api/solve', body, signal, onEvent),
+    translate: (body, signal, onEvent) => streamPost('/api/translate', body, signal, onEvent),
   };
 }
