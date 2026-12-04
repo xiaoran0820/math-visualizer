@@ -14,7 +14,7 @@ STARTED=
 if ! curl -s 127.0.0.1:11434/api/version >/dev/null; then
   OLLAMA_HOST=127.0.0.1:11434 "$O" serve > "$T/logs/ollama.log" 2>&1 &
   STARTED=$!
-  trap 'kill $STARTED 2>/dev/null' EXIT
+  trap 'kill $STARTED 2>/dev/null || true' EXIT # 末尾已经关掉时这里的 kill 会失败；set -e 下脚本会因此以退出码 1 结束
   for i in $(seq 60); do curl -s 127.0.0.1:11434/api/version >/dev/null && break; sleep 1; done
 fi
 # 名字要完全一样（后面跟“:标签”或空格）：只比开头的话，有了 shuxing-2b-v3-s195 就会以为 shuxing-2b-v3 也有了
