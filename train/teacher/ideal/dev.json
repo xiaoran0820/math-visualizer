@@ -1,0 +1,128 @@
+{
+  "_note": "Claude（任务四）2026-12-03 按第六版约定草稿（docs/v6-contract.md）手写的“理想命令”，不是模型输出，不进训练数据（能不能进等用户定）。只用于开发集上限试验：现在的引擎能不能不靠模型写数，就把题目问的量算出来、显示出来。跑法：node train/teacher/ideal/check.mjs",
+  "rules": [
+    "题目给的数照写；坐标只用来摆出题目条件（自选的边长、原点位置也算摆条件），不写由条件推出来的数",
+    "题目问的量写成引擎对象（命令或课本公式，输入是题目给的数或图里的对象），标 #result",
+    "说明文字里的数一律用 {…} 让引擎填；只写题目给的数和公式里的常数",
+    "做不到的照实写成模型推出的式子，并在 verdictByHand 里记成“没做到”"
+  ],
+  "items": {
+    "cylinder": {
+      "commands": [
+        "O = (0, 0, 0)",
+        "O1 = (0, 0, 5)",
+        "A = (2, 0, 0)",
+        "Cylinder(O, O1, 2)",
+        "Segment(O, A) \"r\" #aux",
+        "Segment(O, O1) \"h\" #aux",
+        "r = Distance(O, A)",
+        "h = Distance(O, O1)",
+        "S = 2*pi*r*h #result",
+        "V = pi*r^2*h #result",
+        "Text(\"侧面积 S = 2πrh = {S}，体积 V = πr²h = {V}\")"
+      ]
+    },
+    "pyramid-sphere": {
+      "commands": [
+        "B = (0, 0, 0)",
+        "A = (2, 0, 0)",
+        "C = (0, 2, 0)",
+        "P = (2, 0, 2)",
+        "Pyramid(A, B, C, P)",
+        "O = Midpoint(P, C) \"球心\"",
+        "R = Distance(O, P)",
+        "Sphere(O, R)",
+        "S = 4*pi*R^2 #result",
+        "Text(\"O 到四个顶点：{Distance(O, P)}，{Distance(O, A)}，{Distance(O, B)}，{Distance(O, C)}\")",
+        "Text(\"外接球半径 R = {R}，表面积 S = 4πR² = {S}\")"
+      ]
+    },
+    "lp": {
+      "commands": [
+        "Region(x + y <= 4, x >= 0, y >= 0)",
+        "l1: x + y = 4",
+        "l2: y = 0",
+        "l3: x = 0",
+        "O = Intersect(l2, l3)",
+        "A = Intersect(l1, l2)",
+        "B = Intersect(l1, l3)",
+        "zO = 2*x(O) + y(O)",
+        "zA = 2*x(A) + y(A)",
+        "zB = 2*x(B) + y(B)",
+        "zmax = max(zO, zA, zB) #result",
+        "l: 2x + y = zmax #hl",
+        "Text(\"顶点处 z = 2x + y：O 点 {zO}，A 点 {zA}，B 点 {zB}；最大值 {zmax}\")"
+      ]
+    },
+    "meeting": {
+      "commands": [
+        "d(x) = 360 - (70 + 50)*x",
+        "T = Root(d, 1) \"相遇\" #result",
+        "Text(\"两车相距 d = 360 − (70 + 50)x，d = 0 时 x = {x(T)} 小时\")"
+      ]
+    },
+    "moving-point": {
+      "commands": [
+        "A = (0, 0)",
+        "B = (4, 0)",
+        "C = (4, 4)",
+        "D = (0, 4)",
+        "Polygon(A, B, C, D)",
+        "s = Slider(0, 8, 2)",
+        "P = (If(s <= 4, s, 4), If(s <= 4, 0, s - 4))",
+        "t = Polygon(A, P, D) #hl",
+        "y1 = Area(t)",
+        "g(x) = If(x <= 4, 2x, 8) #result",
+        "Text(\"x = {s} 时，图里量出 △APD 面积 {y1}，式子算出 {g(s)}\")"
+      ]
+    },
+    "quad-param": {
+      "commands": [
+        "a = Slider(-2, 4, 1)",
+        "f(x) = x^2 - 2*a*x + 3",
+        "h = Function(x^2 - 2*a*x + 3, 0, 2)",
+        "m = Extremum(h, 1)",
+        "g(t) = If(t < 0, 3, If(t <= 2, 3 - t^2, 7 - 4t)) #result",
+        "Text(\"a = {a} 时，区间内的极值点 {m}，端点值 {f(0)}、{f(2)}；式子 g(a) = {g(a)}\")"
+      ]
+    },
+    "cube": {
+      "commands": [
+        "A = (0, 0, 0)",
+        "B = (2, 0, 0)",
+        "C = (2, 2, 0)",
+        "D = (0, 2, 0)",
+        "A1 = (0, 0, 2)",
+        "B1 = (2, 0, 2)",
+        "C1 = (2, 2, 2)",
+        "D1 = (0, 2, 2)",
+        "Prism(A, B, C, D, A1, B1, C1, D1)",
+        "E = Midpoint(B, B1)",
+        "Segment(A, E) #hl",
+        "Segment(B1, C) #hl",
+        "u = E - A",
+        "v = C - B1",
+        "c = abs(u*v)/(abs(u)*abs(v)) #result",
+        "Text(\"cos θ = |AE·B₁C| / (|AE|·|B₁C|) = {c}\")"
+      ]
+    },
+    "prob-dist": {
+      "commands": [
+        "Row(X, 0, 1, 2, 3)",
+        "Row(P, (1/2)^3, 3*(1/2)^3, 3*2/2*(1/2)^3, (1/2)^3) #result",
+        "Text(\"P(X = k) = C(3, k)·(1/2)³，k = 0, 1, 2, 3\")"
+      ]
+    },
+    "trig": {
+      "commands": [
+        "f(x) = 2sin(2x + pi/3)",
+        "h = Function(2sin(2x + pi/3), 0, pi) #hidden",
+        "M1 = Extremum(h, 1)",
+        "M2 = Extremum(h, 2)",
+        "ymax = max(y(M1), y(M2)) #result",
+        "T = 2*pi/2 #result",
+        "Text(\"最小正周期 T = 2π/ω = {T}，最大值 {ymax}\")"
+      ]
+    }
+  }
+}
