@@ -1,0 +1,33 @@
+# 第五版：Qwen3.5-2B 作图（分析题意）的 LoRA。数据 = 第三版的全部数据 + 练习里人工核对过的 145 道真题
+# （核对通过的 78 道原样，另 67 道图对、说明字段由 Claude 改写；每道重复 2 次，见 train/practice/build-v5.mjs、eval/LOG.md 2026-12-01）。
+# 除了数据、步数和输出目录，其余和第三版（lora-2b-v3.yaml）完全一样，方便和第三版比。
+#   .venv/bin/python train_lora.py -c lora-2b-v5.yaml     （在 train/ 目录；训练时别合上电脑盖子）
+model: base/Qwen3.5-2B
+train: true
+data: data/mlx-v5
+fine_tune_type: lora
+mask_prompt: true          # 只对答案部分算损失（系统提示和题目不算）
+num_layers: -1             # 全部 24 层
+batch_size: 4
+iters: 855                 # 训练样本 3418 条，约 1 轮（第三版 3128 条、780 步）
+learning_rate: 3.0e-5
+lr_schedule:
+  name: cosine_decay
+  warmup: 30
+  warmup_init: 1.0e-7
+  arguments: [3.0e-5, 855, 1.0e-6]
+steps_per_report: 20
+steps_per_eval: 214
+val_batches: 20
+save_every: 214            # 中间的版本也留着
+max_seq_length: 1280
+grad_checkpoint: false
+adapter_path: adapters/2b-v5
+seed: 0
+lora_parameters:
+  keys: ["mlp.gate_proj", "mlp.up_proj", "mlp.down_proj",
+         "self_attn.q_proj", "self_attn.k_proj", "self_attn.v_proj", "self_attn.o_proj",
+         "linear_attn.in_proj_qkv", "linear_attn.in_proj_z", "linear_attn.out_proj"]
+  rank: 16
+  scale: 20.0
+  dropout: 0.0
