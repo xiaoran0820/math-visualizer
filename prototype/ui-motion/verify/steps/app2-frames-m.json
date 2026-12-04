@@ -1,0 +1,37 @@
+{
+ "root": "../../../..",
+ "size": [
+  375,
+  812
+ ],
+ "visible": true,
+ "steps": [
+  {
+   "load": "http://127.0.0.1:3013/"
+  },
+  {
+   "wait": 1.2
+  },
+  {
+   "js": "localStorage.setItem('mv.lang', 'zh'); localStorage.setItem('mv.mode', 'photo'); 'zh'"
+  },
+  {
+   "load": "http://127.0.0.1:3013/"
+  },
+  {
+   "wait": 1.5
+  },
+  {
+   "js": "(() => {\n  const f = window.__f = { t: [] };\n  const rec = (ts) => { f.t.push(ts); if (f.t.length < 900) requestAnimationFrame(rec); };\n  requestAnimationFrame(rec);\n  return '开始记帧';\n})()"
+  },
+  {
+   "js": "setTimeout(() => { const now = performance.now(); if (window.__s) window.__s.click = now; if (window.__f) window.__f.click = now; document.querySelector('#exampleList .chip[data-id=\"isosceles\"]').click(); }, 400); '0.4 s 后点「isosceles」'"
+  },
+  {
+   "wait": 2.0
+  },
+  {
+   "js": "(() => {\n  const f = window.__f, t = f.t, iv = t.slice(1).map((x, i) => x - t[i]);\n  const s = [...iv].sort((a, b) => a - b), med = s[s.length >> 1] || 0;\n  const drop = iv.reduce((n, x) => n + Math.max(0, Math.round(x / med) - 1), 0);\n  // 只看点击后 0–1.2 s（作图那一段）\n  const win = iv.map((x, i) => [t[i + 1] - f.click, x]).filter(([at]) => at >= 0 && at <= 1200);\n  const dropWin = win.reduce((n, [, x]) => n + Math.max(0, Math.round(x / med) - 1), 0);\n  return JSON.stringify({ frames: t.length, medianMs: +med.toFixed(1), droppedAll: drop, inDraw: { frames: win.length, dropped: dropWin, over20: win.filter(([, x]) => x > 20).map(([at, x]) => [Math.round(at), Math.round(x)]) } });\n})()"
+  }
+ ]
+}

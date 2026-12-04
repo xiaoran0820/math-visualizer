@@ -1,0 +1,43 @@
+{
+ "root": "../../../..",
+ "size": [
+  375,
+  812
+ ],
+ "visible": true,
+ "steps": [
+  {
+   "load": "http://127.0.0.1:3013/"
+  },
+  {
+   "wait": 1.2
+  },
+  {
+   "js": "localStorage.setItem('mv.lang', 'zh'); localStorage.setItem('mv.mode', 'photo'); 'zh'"
+  },
+  {
+   "load": "http://127.0.0.1:3013/"
+  },
+  {
+   "wait": 1.5
+  },
+  {
+   "js": "(() => { window.__errs = []; addEventListener('error', (e) => window.__errs.push(e.message)); addEventListener('unhandledrejection', (e) => window.__errs.push(String(e.reason))); return '记页面上的脚本错误'; })()"
+  },
+  {
+   "js": "(() => {\n  const f = window.__s = { rows: [] };\n  const box = document.getElementById('figure');\n  const rec = (ts) => {\n    if (f.click != null) {\n      const r = box.getBoundingClientRect();\n      const seen = r.height ? Math.max(0, Math.min(r.bottom, innerHeight) - Math.max(r.top, 0)) / r.height : 0;\n      f.rows.push([Math.round(ts - f.click), box.style.opacity || '-', box.getAnimations({ subtree: true }).filter((a) => a.playState === 'running').length, Math.round(scrollY), +seen.toFixed(2)]);\n    }\n    if (f.rows.length < 400) requestAnimationFrame(rec);\n  };\n  requestAnimationFrame(rec);\n  return '每帧记图的状态';\n})()"
+  },
+  {
+   "js": "setTimeout(() => { const now = performance.now(); if (window.__s) window.__s.click = now; if (window.__f) window.__f.click = now; document.querySelector('#exampleList .chip[data-id=\"isosceles\"]').click(); }, 400); '0.4 s 后点「isosceles」'"
+  },
+  {
+   "wait": 3.0
+  },
+  {
+   "js": "(() => {\n  const rows = window.__s.rows;\n  const firstHidden = rows.find((r) => r[1] === '0');\n  const shown = rows.find((r, i) => i > 0 && rows[i - 1][1] === '0' && r[1] !== '0');\n  const firstRun = rows.find((r) => r[2] > 0);\n  const lastRun = [...rows].reverse().find((r) => r[2] > 0);\n  // 压缩：只留状态变了的帧\n  const changes = rows.filter((r, i) => i === 0 || r[1] !== rows[i - 1][1] || (r[2] > 0) !== (rows[i - 1][2] > 0));\n  return JSON.stringify({ frames: rows.length, firstHidden, shownAt: shown, firstRunning: firstRun, lastRunning: lastRun, changes });\n})()"
+  },
+  {
+   "js": "(() => {\n  const box = document.getElementById('figure');\n  const all = [...box.querySelectorAll('*')];\n  return JSON.stringify({ running: box.getAnimations({ subtree: true }).filter((a) => a.playState === 'running').length,\n    transformed: all.filter((n) => getComputedStyle(n).transform !== 'none').length,\n    notOpaque: all.filter((n) => Number(getComputedStyle(n).opacity) < 0.999).length,\n    wipeMasks: box.querySelectorAll('[mask^=\"url(#mv-wipe\"]').length, maskDefs: box.querySelectorAll('mask[id^=\"mv-wipe\"]').length,\n    boxOpacity: box.style.opacity || '（空）', errors: window.__errs || [] });\n})()"
+  }
+ ]
+}

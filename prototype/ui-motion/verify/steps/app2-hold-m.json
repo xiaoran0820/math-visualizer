@@ -1,0 +1,79 @@
+{
+ "root": "../../../..",
+ "size": [
+  375,
+  812
+ ],
+ "visible": true,
+ "steps": [
+  {
+   "load": "http://127.0.0.1:3013/"
+  },
+  {
+   "wait": 1.2
+  },
+  {
+   "js": "localStorage.setItem('mv.lang', 'zh'); localStorage.setItem('mv.mode', 'photo'); 'zh'"
+  },
+  {
+   "load": "http://127.0.0.1:3013/"
+  },
+  {
+   "wait": 1.5
+  },
+  {
+   "js": "(() => { window.__errs = []; addEventListener('error', (e) => window.__errs.push(e.message)); addEventListener('unhandledrejection', (e) => window.__errs.push(String(e.reason))); return '记页面上的脚本错误'; })()"
+  },
+  {
+   "js": "(() => {\n  if (!window.__hold) {\n    const orig = Element.prototype.animate;\n    window.__hold = { on: false, list: [], all: [] };\n    Element.prototype.animate = function (...args) {\n      const a = orig.apply(this, args);\n      const h = window.__hold;\n      h.all.push({ a, el: this, t: performance.now(), board: this.closest ? this.closest('.board2d') : null }); // 建动画那一刻在哪块画板里（画板被换掉后元素会被 JSXGraph 拿走）\n      if (h.on) { a.pause(); h.list.push(a); }\n      return a;\n    };\n  }\n  return '包住 Element.animate';\n})()"
+  },
+  {
+   "js": "(() => { const h = window.__hold; h.on = true; h.list = []; h.click = performance.now(); document.querySelector('#exampleList .chip[data-id=\"isosceles\"]').click(); return '点「isosceles」，新建的动画先停住：' + h.list.length; })()"
+  },
+  {
+   "wait": 0.1
+  },
+  {
+   "js": "(() => {\n  const h = window.__hold, box = document.getElementById('figure');\n  const tags = {}, delays = new Set(), durs = new Set(), eases = new Set();\n  let end = 0;\n  for (const a of h.list) {\n    const t = a.effect.getTiming(), el = a.effect.target;\n    const k = el === box ? '#figure' : el.tagName.toLowerCase();\n    tags[k] = (tags[k] || 0) + 1;\n    delays.add(Math.round(t.delay)); durs.add(Math.round(t.duration)); eases.add(String(t.easing).replace(/cubic-bezier/, 'cb'));\n    end = Math.max(end, t.delay + t.duration);\n  }\n  const svg = box.querySelector('svg');\n  return JSON.stringify({ held: h.list.length, byTarget: tags, startDelays: [...delays].sort((a, b) => a - b), durations: [...durs].sort((a, b) => a - b), easings: [...eases], endMs: Math.round(end),\n    ellipses: svg ? svg.querySelectorAll('ellipse').length : 0, boxOpacity: box.style.opacity || '（空）', scrollY: Math.round(scrollY) });\n})()"
+  },
+  {
+   "snap": "hold-m-waiting"
+  },
+  {
+   "wait": 1.6
+  },
+  {
+   "js": "(() => {\n  const h = window.__hold, box = document.getElementById('figure');\n  const tags = {}, delays = new Set(), durs = new Set(), eases = new Set();\n  let end = 0;\n  for (const a of h.list) {\n    const t = a.effect.getTiming(), el = a.effect.target;\n    const k = el === box ? '#figure' : el.tagName.toLowerCase();\n    tags[k] = (tags[k] || 0) + 1;\n    delays.add(Math.round(t.delay)); durs.add(Math.round(t.duration)); eases.add(String(t.easing).replace(/cubic-bezier/, 'cb'));\n    end = Math.max(end, t.delay + t.duration);\n  }\n  const svg = box.querySelector('svg');\n  return JSON.stringify({ held: h.list.length, byTarget: tags, startDelays: [...delays].sort((a, b) => a - b), durations: [...durs].sort((a, b) => a - b), easings: [...eases], endMs: Math.round(end),\n    ellipses: svg ? svg.querySelectorAll('ellipse').length : 0, boxOpacity: box.style.opacity || '（空）', scrollY: Math.round(scrollY) });\n})()"
+  },
+  {
+   "js": "(() => { const h = window.__hold; for (const a of h.list) a.currentTime = 300; return h.list.length + ' 个动画停在 300 ms'; })()"
+  },
+  {
+   "wait": 0.15
+  },
+  {
+   "snap": "hold-m-0300"
+  },
+  {
+   "js": "(() => { const h = window.__hold; for (const a of h.list) a.currentTime = 600; return h.list.length + ' 个动画停在 600 ms'; })()"
+  },
+  {
+   "wait": 0.15
+  },
+  {
+   "snap": "hold-m-0600"
+  },
+  {
+   "js": "(() => { const h = window.__hold; h.on = false; for (const a of h.list) a.play(); return '放开 ' + h.list.length + ' 个动画'; })()"
+  },
+  {
+   "wait": 1.3
+  },
+  {
+   "js": "(() => {\n  const box = document.getElementById('figure');\n  const all = [...box.querySelectorAll('*')];\n  return JSON.stringify({ running: box.getAnimations({ subtree: true }).filter((a) => a.playState === 'running').length,\n    transformed: all.filter((n) => getComputedStyle(n).transform !== 'none').length,\n    notOpaque: all.filter((n) => Number(getComputedStyle(n).opacity) < 0.999).length,\n    wipeMasks: box.querySelectorAll('[mask^=\"url(#mv-wipe\"]').length, maskDefs: box.querySelectorAll('mask[id^=\"mv-wipe\"]').length,\n    boxOpacity: box.style.opacity || '（空）', errors: window.__errs || [] });\n})()"
+  },
+  {
+   "snap": "hold-m-end"
+  }
+ ]
+}

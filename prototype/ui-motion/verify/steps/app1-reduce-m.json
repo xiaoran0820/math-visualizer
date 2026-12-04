@@ -1,0 +1,98 @@
+{
+ "root": "../../../..",
+ "size": [
+  375,
+  812
+ ],
+ "visible": true,
+ "steps": [
+  {
+   "load": "http://127.0.0.1:3013/"
+  },
+  {
+   "wait": 1.2
+  },
+  {
+   "js": "localStorage.setItem('mv.lang', 'zh'); localStorage.setItem('mv.mode', 'photo'); 'zh'"
+  },
+  {
+   "load": "http://127.0.0.1:3013/"
+  },
+  {
+   "wait": 1.5
+  },
+  {
+   "js": "(() => {\n  // 不复制规则：复制 cssText 会把「border-color: var(--brand)」后面又改了某一边的写法序列化成空值，\n  // 重新解析时整条丢掉。这里直接把原规则的条件改成 all，规则还在原位置，声明还是浏览器当初解析的那份。\n  let n = 0;\n  for (const sheet of document.styleSheets) {\n    let rules; try { rules = sheet.cssRules; } catch { continue; }\n    for (const r of rules) if (r.media && /prefers-reduced-motion/.test(r.media.mediaText)) { r.media.mediaText = 'all'; n += r.cssRules.length; }\n  }\n  const mm = window.matchMedia.bind(window);\n  window.matchMedia = (q) => (/prefers-reduced-motion/.test(q) ? mm('(min-width: 0px)') : mm(q));\n  return '模拟「减少动态效果」：' + n + ' 条规则改成一直生效，脚本里的 matchMedia 也当成打开';\n})()"
+  },
+  {
+   "js": "(() => {\n  const f = window.__f = { t: [], enter: [], views: 0, leaks: 0, leakSamples: [] };\n  const rec = (ts) => { f.t.push(ts); if (f.t.length < 900) requestAnimationFrame(rec); };\n  requestAnimationFrame(rec);\n  new MutationObserver((list) => { for (const m of list) if (m.target.classList?.contains('is-entering')) f.enter.push(m.target.id || m.target.className); })\n    .observe(document.getElementById('results'), { attributes: true, attributeFilter: ['class'], subtree: true });\n  const pv = document.getElementById('problemView');\n  new MutationObserver(() => { f.views++; const s = pv.innerText; if (s.includes('$')) { f.leaks++; if (f.leakSamples.length < 6) f.leakSamples.push(s.slice(-28)); } })\n    .observe(pv, { childList: true, subtree: true, characterData: true });\n  return '开始记帧、记卡片淡入、记题目文字里露出的 $';\n})()"
+  },
+  {
+   "js": "setTimeout(() => { if (window.__f) window.__f.click = performance.now(); document.querySelector('#exampleList .chip[data-id=\"isosceles\"]').click(); }, 400); '0.4 s 后点「等腰三角形」'"
+  },
+  {
+   "film": "reduce-example",
+   "every": 0,
+   "seconds": 1.2
+  },
+  {
+   "js": "(() => {\n  const f = window.__f, t = f.t, iv = t.slice(1).map((x, i) => x - t[i]);\n  const s = [...iv].sort((a, b) => a - b), med = s[s.length >> 1] || 0;\n  const drop = iv.reduce((n, x) => n + Math.max(0, Math.round(x / med) - 1), 0);\n  const ids = ['progress', 'problemCard', 'figureCard', 'analysisCard', 'commandsCard', 'solutionCard'];\n  return JSON.stringify({ frames: t.length, medianMs: +med.toFixed(1), dropped: drop, over20: iv.filter((x) => x > 20).map(Math.round).join('/'),\n    entered: f.enter, shown: ids.filter((id) => !document.getElementById(id).hidden), stillEntering: [...document.querySelectorAll('.is-entering')].map((e) => e.id),\n    problemUpdates: f.views, updatesShowingDollar: f.leaks, samples: f.leakSamples, scrollY: Math.round(scrollY),\n    // 超过 20 ms 的帧间隔各在点击后多少毫秒结束：[结束时刻, 间隔]（这一帧画完的时刻减去点击的时刻）\n    lateAfterClick: f.click ? iv.map((x, i) => [Math.round(t[i + 1] - f.click), Math.round(x)]).filter(([, x]) => x > 20) : null });\n})()"
+  },
+  {
+   "js": "scrollTo(0, 0); 'top'"
+  },
+  {
+   "wait": 0.6
+  },
+  {
+   "mouse": "down",
+   "at": [
+    178,
+    521
+   ]
+  },
+  {
+   "wait": 0.25
+  },
+  {
+   "js": "(() => { const el = document.querySelector('#exampleList .chip[data-id=\"isosceles\"]'); const cs = getComputedStyle(el); return JSON.stringify({ active: el.matches(':active'), transform: cs.transform, transition: cs.transitionDuration }); })()"
+  },
+  {
+   "mouse": "up",
+   "at": [
+    178,
+    521
+   ]
+  },
+  {
+   "wait": 0.5
+  },
+  {
+   "js": "(() => {\n  const c = document.createElement('canvas'); c.width = 640; c.height = 240;\n  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 640, 240); g.fillStyle = '#111'; g.font = '30px sans-serif';\n  g.fillText('AB = AC = 5, BC = 6, DE ⊥ AC', 24, 90); g.fillText('求 DE 的长', 24, 150);\n  const bin = atob(c.toDataURL('image/png').split(',')[1]), u8 = new Uint8Array(bin.length);\n  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);\n  const dt = new DataTransfer(); dt.items.add(new File([u8], 'q.png', { type: 'image/png' }));\n  const inp = document.getElementById('fileInput'); let seen = 0;\n  // App 读完图片会清空选择框，所以在 App 之前（document 的捕获阶段）数一下它收到几个文件\n  document.addEventListener('change', (e) => { seen = e.target.files.length; }, { capture: true, once: true });\n  inp.files = dt.files; inp.dispatchEvent(new Event('change', { bubbles: true }));\n  return '放进一张题目图片：App 收到 ' + seen + ' 个文件';\n})()"
+  },
+  {
+   "wait": 1.2
+  },
+  {
+   "js": "setTimeout(() => document.getElementById('runBtn').click(), 300); '0.3 s 后点「识别并可视化」'"
+  },
+  {
+   "wait": 1.0
+  },
+  {
+   "js": "(() => {\n  const ic = document.querySelector('.step.active .ic'), done = document.querySelector('.step.done .ic'), pv = document.getElementById('problemView');\n  const cs = ic && getComputedStyle(ic);\n  return JSON.stringify({ activeStep: ic ? ic.parentElement.dataset.step : null, spin: cs ? cs.animationName : null,\n    arc: cs ? [cs.borderTopColor, cs.borderRightColor, cs.borderBottomColor, cs.borderLeftColor].map((c) => c === 'rgba(0, 0, 0, 0)' ? '透明' : '有色').join(' ') : null,\n    doneCheck: done ? getComputedStyle(done, '::after').animationName : null,\n    cursor: pv.classList.contains('streaming') ? getComputedStyle(pv, '::after').animationName : '（不在收）' });\n})()"
+  },
+  {
+   "snap": "reduce-ocr-streaming"
+  },
+  {
+   "wait": 4
+  },
+  {
+   "js": "(() => {\n  const ic = document.querySelector('.step.active .ic'), done = document.querySelector('.step.done .ic'), pv = document.getElementById('problemView');\n  const cs = ic && getComputedStyle(ic);\n  return JSON.stringify({ activeStep: ic ? ic.parentElement.dataset.step : null, spin: cs ? cs.animationName : null,\n    arc: cs ? [cs.borderTopColor, cs.borderRightColor, cs.borderBottomColor, cs.borderLeftColor].map((c) => c === 'rgba(0, 0, 0, 0)' ? '透明' : '有色').join(' ') : null,\n    doneCheck: done ? getComputedStyle(done, '::after').animationName : null,\n    cursor: pv.classList.contains('streaming') ? getComputedStyle(pv, '::after').animationName : '（不在收）' });\n})()"
+  },
+  {
+   "snap": "reduce-ocr-end"
+  }
+ ]
+}

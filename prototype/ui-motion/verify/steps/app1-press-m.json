@@ -1,0 +1,96 @@
+{
+ "root": "../../../..",
+ "size": [
+  375,
+  812
+ ],
+ "visible": true,
+ "steps": [
+  {
+   "load": "http://127.0.0.1:3013/"
+  },
+  {
+   "wait": 1.2
+  },
+  {
+   "js": "localStorage.setItem('mv.lang', 'zh'); localStorage.setItem('mv.mode', 'photo'); 'zh'"
+  },
+  {
+   "load": "http://127.0.0.1:3013/"
+  },
+  {
+   "wait": 1.5
+  },
+  {
+   "js": "(() => { const el = document.querySelector('#exampleList .chip[data-id=\"isosceles\"]'); const cs = getComputedStyle(el); return JSON.stringify({ active: el.matches(':active'), transform: cs.transform, transition: cs.transitionDuration }); })()"
+  },
+  {
+   "mouse": "down",
+   "at": [
+    178,
+    521
+   ]
+  },
+  {
+   "film": "press-down",
+   "every": 0,
+   "seconds": 0.3
+  },
+  {
+   "js": "(() => { const el = document.querySelector('#exampleList .chip[data-id=\"isosceles\"]'); const cs = getComputedStyle(el); return JSON.stringify({ active: el.matches(':active'), transform: cs.transform, transition: cs.transitionDuration }); })()"
+  },
+  {
+   "snap": "press-chip-down"
+  },
+  {
+   "mouse": "up",
+   "at": [
+    178,
+    521
+   ]
+  },
+  {
+   "film": "press-up",
+   "every": 0,
+   "seconds": 0.3
+  },
+  {
+   "js": "(() => { const el = document.querySelector('#exampleList .chip[data-id=\"isosceles\"]'); const cs = getComputedStyle(el); return JSON.stringify({ active: el.matches(':active'), transform: cs.transform, transition: cs.transitionDuration }); })()"
+  },
+  {
+   "js": "scrollTo(0, 0); 'top'"
+  },
+  {
+   "wait": 0.6
+  },
+  {
+   "mouse": "down",
+   "at": [
+    263,
+    108
+   ]
+  },
+  {
+   "wait": 0.25
+  },
+  {
+   "js": "(() => { const el = document.querySelector('.seg-btn:nth-child(2)'); const cs = getComputedStyle(el); return JSON.stringify({ active: el.matches(':active'), transform: cs.transform, transition: cs.transitionDuration }); })()"
+  },
+  {
+   "snap": "press-seg-down"
+  },
+  {
+   "mouse": "up",
+   "at": [
+    263,
+    108
+   ]
+  },
+  {
+   "wait": 0.3
+  },
+  {
+   "js": "(() => { const el = document.querySelector('.seg-btn:nth-child(2)'); const cs = getComputedStyle(el); return JSON.stringify({ active: el.matches(':active'), transform: cs.transform, transition: cs.transitionDuration }); })()"
+  }
+ ]
+}

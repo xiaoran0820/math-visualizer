@@ -1,0 +1,50 @@
+{
+ "root": "../../../..",
+ "size": [
+  1280,
+  860
+ ],
+ "visible": true,
+ "steps": [
+  {
+   "load": "http://127.0.0.1:3013/"
+  },
+  {
+   "wait": 1.2
+  },
+  {
+   "js": "localStorage.setItem('mv.lang', 'zh'); localStorage.setItem('mv.mode', 'photo'); 'zh、拍照'"
+  },
+  {
+   "load": "http://127.0.0.1:3013/"
+  },
+  {
+   "wait": 1.5
+  },
+  {
+   "js": "(() => {\n  const c = document.createElement('canvas'); c.width = 640; c.height = 240;\n  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 640, 240); g.fillStyle = '#111'; g.font = '30px sans-serif';\n  g.fillText('AB = AC = 5, BC = 6, DE ⊥ AC', 24, 90); g.fillText('求 DE 的长', 24, 150);\n  const bin = atob(c.toDataURL('image/png').split(',')[1]), u8 = new Uint8Array(bin.length);\n  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);\n  const dt = new DataTransfer(); dt.items.add(new File([u8], 'q.png', { type: 'image/png' }));\n  const inp = document.getElementById('fileInput'); let seen = 0;\n  document.addEventListener('change', (e) => { seen = e.target.files.length; }, { capture: true, once: true });\n  inp.files = dt.files; inp.dispatchEvent(new Event('change', { bubbles: true }));\n  return '放进一张题目图片：App 收到 ' + seen + ' 个文件';\n})()"
+  },
+  {
+   "wait": 1.0
+  },
+  {
+   "js": "setTimeout(() => document.getElementById('runBtn').click(), 300); '0.3 s 后点「识别并可视化」（假模型）'"
+  },
+  {
+   "film": "ocr",
+   "every": 0,
+   "seconds": 3.0
+  },
+  {
+   "wait": 6.0
+  },
+  {
+   "js": "(() => { document.getElementById('solutionCard').scrollIntoView({ block: 'start' }); setTimeout(() => document.getElementById('solveBtn').click(), 200); return '滚到解题卡片，0.2 s 后点生成'; })()"
+  },
+  {
+   "film": "solve",
+   "every": 0,
+   "seconds": 2.5
+  }
+ ]
+}

@@ -1,0 +1,45 @@
+{
+ "root": "../../../..",
+ "size": [
+  375,
+  812
+ ],
+ "visible": true,
+ "steps": [
+  {
+   "load": "http://127.0.0.1:3013/"
+  },
+  {
+   "wait": 1.2
+  },
+  {
+   "js": "localStorage.setItem('mv.lang', 'zh'); localStorage.setItem('mv.mode', 'photo'); 'zh'"
+  },
+  {
+   "load": "http://127.0.0.1:3013/"
+  },
+  {
+   "wait": 1.5
+  },
+  {
+   "js": "(() => {\n  const names = [];\n  for (const sheet of document.styleSheets) {\n    let rules; try { rules = sheet.cssRules; } catch { continue; }\n    for (const r of rules) if (r.type === CSSRule.KEYFRAMES_RULE) { for (const k of r.cssRules) k.style.setProperty('outline-color', 'transparent'); names.push(r.name); }\n  }\n  return '连拍用：' + names.join('、') + ' 改在主线程上算';\n})()"
+  },
+  {
+   "js": "(() => {\n  const f = window.__f = { t: [], enter: [], views: 0, leaks: 0, leakSamples: [] };\n  const rec = (ts) => { f.t.push(ts); if (f.t.length < 900) requestAnimationFrame(rec); };\n  requestAnimationFrame(rec);\n  new MutationObserver((list) => { for (const m of list) if (m.target.classList?.contains('is-entering')) f.enter.push(m.target.id || m.target.className); })\n    .observe(document.getElementById('results'), { attributes: true, attributeFilter: ['class'], subtree: true });\n  const pv = document.getElementById('problemView');\n  new MutationObserver(() => { f.views++; const s = pv.innerText; if (s.includes('$')) { f.leaks++; if (f.leakSamples.length < 6) f.leakSamples.push(s.slice(-28)); } })\n    .observe(pv, { childList: true, subtree: true, characterData: true });\n  return '开始记帧、记卡片淡入、记题目文字里露出的 $';\n})()"
+  },
+  {
+   "js": "setTimeout(() => { if (window.__f) window.__f.click = performance.now(); document.querySelector('#exampleList .chip[data-id=\"isosceles\"]').click(); }, 400); '0.4 s 后点「等腰三角形」'"
+  },
+  {
+   "film": "example",
+   "every": 0,
+   "seconds": 1.8
+  },
+  {
+   "js": "(() => {\n  const f = window.__f, t = f.t, iv = t.slice(1).map((x, i) => x - t[i]);\n  const s = [...iv].sort((a, b) => a - b), med = s[s.length >> 1] || 0;\n  const drop = iv.reduce((n, x) => n + Math.max(0, Math.round(x / med) - 1), 0);\n  const ids = ['progress', 'problemCard', 'figureCard', 'analysisCard', 'commandsCard', 'solutionCard'];\n  return JSON.stringify({ frames: t.length, medianMs: +med.toFixed(1), dropped: drop, over20: iv.filter((x) => x > 20).map(Math.round).join('/'),\n    entered: f.enter, shown: ids.filter((id) => !document.getElementById(id).hidden), stillEntering: [...document.querySelectorAll('.is-entering')].map((e) => e.id),\n    problemUpdates: f.views, updatesShowingDollar: f.leaks, samples: f.leakSamples, scrollY: Math.round(scrollY),\n    // 超过 20 ms 的帧间隔各在点击后多少毫秒结束：[结束时刻, 间隔]（这一帧画完的时刻减去点击的时刻）\n    lateAfterClick: f.click ? iv.map((x, i) => [Math.round(t[i + 1] - f.click), Math.round(x)]).filter(([, x]) => x > 20) : null });\n})()"
+  },
+  {
+   "snap": "example-end"
+  }
+ ]
+}

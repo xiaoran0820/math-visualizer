@@ -1,0 +1,46 @@
+{
+ "root": "../../../..",
+ "size": [
+  1280,
+  860
+ ],
+ "visible": true,
+ "steps": [
+  {
+   "load": "http://127.0.0.1:3013/"
+  },
+  {
+   "wait": 1.2
+  },
+  {
+   "js": "localStorage.setItem('mv.lang', 'zh'); localStorage.setItem('mv.mode', 'photo'); 'zh'"
+  },
+  {
+   "load": "http://127.0.0.1:3013/"
+  },
+  {
+   "wait": 1.5
+  },
+  {
+   "js": "(() => { window.__errs = []; addEventListener('error', (e) => window.__errs.push(e.message)); addEventListener('unhandledrejection', (e) => window.__errs.push(String(e.reason))); return '记页面上的脚本错误'; })()"
+  },
+  {
+   "js": "(() => {\n  if (!window.__hold) {\n    const orig = Element.prototype.animate;\n    window.__hold = { on: false, list: [], all: [] };\n    Element.prototype.animate = function (...args) {\n      const a = orig.apply(this, args);\n      const h = window.__hold;\n      h.all.push({ a, el: this, t: performance.now(), board: this.closest ? this.closest('.board2d') : null }); // 建动画那一刻在哪块画板里（画板被换掉后元素会被 JSXGraph 拿走）\n      if (h.on) { a.pause(); h.list.push(a); }\n      return a;\n    };\n  }\n  return '包住 Element.animate';\n})()"
+  },
+  {
+   "js": "(() => {\n  const box = document.getElementById('figure');\n  const f = window.__m = { rebuilds: [] };\n  let cur = null;\n  new MutationObserver(() => {\n    const svg = box.querySelector('.board2d svg');\n    if (svg && svg !== cur) { cur = svg; f.rebuilds.push({ at: Math.round(performance.now() - f.click), points: svg.querySelectorAll('ellipse').length, board: svg.closest('.board2d') }); }\n  }).observe(box, { childList: true, subtree: true });\n  document.querySelector('.seg-btn[data-mode=\"text\"]').click();\n  const ta = document.getElementById('textInput');\n  ta.value = '在等腰三角形 ABC 中，AB=AC=5，BC=6，D 为 BC 中点，DE⊥AC 于 E，求 DE。';\n  ta.dispatchEvent(new Event('input', { bubbles: true }));\n  setTimeout(() => { f.click = performance.now(); document.getElementById('runBtn').click(); }, 300);\n  return '0.3 s 后点「识别并可视化」（输入题目）';\n})()"
+  },
+  {
+   "wait": 9.0
+  },
+  {
+   "js": "(() => {\n  const f = window.__m, all = window.__hold.all;\n  const out = f.rebuilds.map((r) => {\n    const mine = all.filter((x) => x.board === r.board);\n    const byTag = {};\n    for (const x of mine) { const k = x.el.tagName.toLowerCase(); byTag[k] = (byTag[k] || 0) + 1; }\n    return { at: r.at, points: r.points, anims: mine.length, byTag };\n  });\n  const last = f.rebuilds[f.rebuilds.length - 1];\n  const board = last && Object.values(JXG.boards).find((b) => b.containerObj === last.board);\n  const finalAnimated = board ? all.filter((x) => x.board === last.board).map((x) => {\n    const o = board.objectsList.find((e) => e.rendNode === x.el);\n    if (!o) return x.el.tagName.toLowerCase() + (x.el.closest('mask') ? '（展开的遮罩）' : '');\n    return o.elType + ':' + (o.elType === 'text' ? '「' + x.el.textContent.trim().slice(0, 20) + '」' : (o.name || ''));\n  }) : [];\n  const steps = [...document.querySelectorAll('.progress .step')].map((s) => s.dataset.step + ':' + s.className.replace('step', '').trim() + ':' + s.querySelector('.meta').textContent);\n  return JSON.stringify({ rebuilds: out, finalAnimated, boxFades: all.filter((x) => x.el.id === 'figure').map((x) => Math.round(x.t - f.click)), progress: steps, cmds: document.getElementById('cmdText').value.split('\\n').length });\n})()"
+  },
+  {
+   "js": "(() => {\n  const box = document.getElementById('figure');\n  const all = [...box.querySelectorAll('*')];\n  return JSON.stringify({ running: box.getAnimations({ subtree: true }).filter((a) => a.playState === 'running').length,\n    transformed: all.filter((n) => getComputedStyle(n).transform !== 'none').length,\n    notOpaque: all.filter((n) => Number(getComputedStyle(n).opacity) < 0.999).length,\n    wipeMasks: box.querySelectorAll('[mask^=\"url(#mv-wipe\"]').length, maskDefs: box.querySelectorAll('mask[id^=\"mv-wipe\"]').length,\n    boxOpacity: box.style.opacity || '（空）', errors: window.__errs || [] });\n})()"
+  },
+  {
+   "snap": "model-end"
+  }
+ ]
+}
