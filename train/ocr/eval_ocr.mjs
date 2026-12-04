@@ -20,6 +20,8 @@ const name = rest.includes('--name') ? rest[rest.indexOf('--name') + 1] : `${mod
 if (!root || !model || !(setName === 'test' || EXAM_SETS[setName])) { console.error('用法：node train/ocr/eval_ocr.mjs <模型根目录> <模型文件夹名> <test|exam|exam2> [--lora] [--name 结果名]'); process.exit(2); }
 const isExam = setName !== 'test';
 const only = rest.includes('--only') ? rest[rest.indexOf('--only') + 1].split(',') : null;
+// --temperature：默认 0.1（和 App 一样）；0 是贪心解码，同一个模型每次输出相同，用来逐字比较两个模型文件（train/prune/）
+const temperature = rest.includes('--temperature') ? Number(rest[rest.indexOf('--temperature') + 1]) : 0.1;
 
 const items = setName === 'test'
   ? fs.readFileSync(path.join(HERE, '..', 'data', 'ocr-test.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l))
@@ -33,7 +35,7 @@ fs.mkdirSync(outDir, { recursive: true });
 // 引擎逐字输出：边读边检查，【图形】部分跑偏就结束进程（和 App 停下这次识别一样）。
 // 正常结束时耗时取引擎统计的“读提示 + 生成”；中途停下时没有统计，取实际耗时（含加载模型，偏多一点）。
 function once(image, hint) {
-  const req = { model, lora: lora ? 'ocr' : false, messages: [{ role: 'system', content: OCR_SYSTEM }, { role: 'user', content: ocrUserText(hint), image: fs.readFileSync(image).toString('base64') }], maxTokens: 3584, temperature: 0.1 };
+  const req = { model, lora: lora ? 'ocr' : false, messages: [{ role: 'system', content: OCR_SYSTEM }, { role: 'user', content: ocrUserText(hint), image: fs.readFileSync(image).toString('base64') }], maxTokens: 3584, temperature };
   const file = path.join(tmp, 'req.json');
   fs.writeFileSync(file, JSON.stringify(req));
   return new Promise((resolve) => {
