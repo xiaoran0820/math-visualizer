@@ -25,7 +25,7 @@
 
 ## 已确定的方向：iPhone，模型在手机上运行（方案 B）
 
-整体结构：Capacitor 把网页装进 iOS App；一个 Swift 原生插件用 llama.cpp（Metal 加速）在手机上运行小尺寸视觉模型；网页里新增一个“本机模型”客户端，提供和服务端完全相同的 `recognize / analyze / repair / solve` 接口，界面、作图引擎、自动修正的判定都不用改。
+整体结构：Capacitor 把网页装进 iOS App；一个 Swift 原生插件用 llama.cpp（Metal 加速）在手机上运行小尺寸视觉模型；网页里新增一个“本机模型”客户端，提供和服务端完全相同的 `recognize / analyze / repair / solve / translate` 接口，界面、作图引擎、自动修正的判定都不用改。
 
 ```
 WKWebView（dist/ 里的网页）
@@ -85,6 +85,7 @@ npx cap open ios        # 或 npx cap open android
    - Android：在 `capacitor.config` 里设 `server.androidScheme = 'http'`，并在 `AndroidManifest.xml` 允许明文流量（`android:usesCleartextTraffic="true"`，正式版建议改用网络安全配置只放行局域网地址）。
    - 不建议改用 CapacitorHttp 插件转发请求：它对流式响应的支持有限，会失去“边生成边画图”。
 4. **相机与相册权限**：iOS 在 `Info.plist` 加 `NSCameraUsageDescription`、`NSPhotoLibraryUsageDescription`；Android 需要相机权限。以后可以换成 `@capacitor/camera` 插件，体验更好。
+   - 三种界面语言：`ios/App/App/{zh-Hans,ja,en}.lproj/InfoPlist.strings` 里按语言写了主屏幕上的名字（中文、日文“数形”，英文“MathViz”）和这两条权限说明；`Info.plist` 里的是默认值（中文）。改说明时三份一起改。
 5. **离线缓存**：App 里的网页本来就在本地，页面会自动跳过 Service Worker。
 
 ## 路线三：原生 App（Swift / Kotlin）

@@ -25,7 +25,7 @@
 }
 ```
 
-- `connected: false` 时会带 `error`（中文说明）。
+- `connected: false` 时会带 `error`（中文说明），以及 `errorKey`、`errorParams`（界面按语言显示用，见下文“报错的键”）。
 - `local`：模型服务是否在运行本服务的电脑上。为 `false` 时，图片和题目会被发送到 `endpointHost`，客户端应当提示用户。
 - `apiVersion` 比客户端支持的版本新时，客户端应提示更新。
 
@@ -39,7 +39,7 @@
 | `{"t":"delta","v":"..."}` | 模型输出的正文片段，按顺序拼接 |
 | `{"t":"think","v":"..."}` | 思考过程片段（仅 `/api/solve` 开启思考时） |
 | `{"t":"done","stats":{...}}` | 正常结束，`stats` 含 `outputTokens`、`tokensPerSecond`、`wallSeconds` 等 |
-| `{"t":"error","message":"...","code":"..."}` | 出错，`message` 是可以直接展示给用户的中文说明 |
+| `{"t":"error","message":"...","code":"...","key":"...","params":{...}}` | 出错。`message` 是中文说明；`key`、`params` 让界面按语言显示（见下文“报错的键”） |
 
 客户端断开连接时，服务端会立即中止对应的模型调用。
 
@@ -94,12 +94,28 @@
 ### POST /api/solve — 解题思路
 
 ```json
-{ "text": "题目文本", "commands": ["可选：已画出的作图命令"], "model": "可选" }
+{ "text": "题目文本", "commands": ["可选：已画出的作图命令"], "model": "可选", "lang": "可选：zh（默认）| ja | en" }
 ```
+
+`lang`：解答用哪种语言写，网页传当前的界面语言。`ja`、`en` 时系统提示整段换成日文、英文（`public/lib/prompts.js` 的 `SOLVE_SYSTEM_JA`、`SOLVE_SYSTEM_EN`），并在题目后面再说一遍用什么语言写；不认识的值按 `zh`。识别、分析、修正不看 `lang`，提示词永远是中文（微调模型是用它们训练的）；模型写的说明另由 `/api/translate` 翻译。
 
 网页现在不再传 `commands`：模型作图时自己算错的坐标（例如画错的交点）会被照抄进解答，只按题目文字解题更可靠。
 
 先输出若干 `think` 事件（模型的思考过程），再输出 Markdown 格式的解答。
+
+### POST /api/translate — 翻译模型写的说明和图上的文字
+
+界面是日文、英文时，作图完成后网页再调一次这个接口，把模型写的题意分析和图上的文字标签翻成界面语言（只给人看；作图、核对、修正全程用模型写的中文原文）。
+
+```json
+{ "payload": { "title": "…", "knowns": ["…"], "goal": "…", "layout": "…", "insight": "…", "labels": ["高 ⟦1⟧"] }, "lang": "ja | en", "model": "可选" }
+```
+
+`payload` 由 `public/lib/translate.js` 的 `buildTranslateRequest` 准备：只放带汉字、假名的字段，以及图上要翻的文字（命令里的字符串、表格里不带引号的中文格子）；标签里的实时表达式 `{…}` 换成 `⟦1⟧` 这样的占位符。键只能是上面六个，字符串最长 4000 字，数组最多 40 项、每项最长 2000 字；`lang` 只能是 `ja` 或 `en`。不符合时返回 400（`bad_params`），不调用模型。
+
+输出格式由服务端按 `payload` 重新生成（`translateSchema`：键相同，数组个数和原文相同），`temperature` 为 0，最多 2048 token。`model` 是微调的作图模型（名字带 `shuxing`）时改用服务端默认的原模型（`TEXT_MODEL`，没有设就用 `VISION_MODEL`）：微调模型只会写作图 JSON。所以 `VISION_MODEL` 设成微调模型时，要另把 `TEXT_MODEL` 设成原模型，否则翻译也会交给微调模型。
+
+`delta` 拼起来是和 `payload` 同样结构的 JSON。网页用 `applyTranslation` 逐个字段、逐条标签检查后套回去：公式 `$…$`、数字、占位符要原样保留，译文要确实是目标语言（英文里不能有汉字；日文里不能有日文不用的简体字、照抄的中文长句或原文没有的英文单词），不过关的那一处保留中文。只换文字，作图命令和坐标不变，所以图形和核对结果与翻译前完全相同（`test/translate.test.js` 用训练数据里的全部作图命令逐条比对）。
 
 ## 错误码
 
@@ -112,5 +128,25 @@
 | 模型不支持图片 | error 事件 | `no_vision` |
 | 模型迟迟不开始响应 / 中途停顿 / 总时间过长 | error 事件 | `timeout` |
 | 其他模型错误 | error 事件 | `llm_error` |
+
+### 报错的键
+
+报错除了中文的 `message`（HTTP 报错里是 `error`）外，还带 `key` 和 `params`，网页按界面语言显示（`public/lib/i18n/` 里的 `err.<key>`；中文界面直接显示原文）。例如：
+
+```json
+{ "error": "本地模型正在处理其他请求（最多同时 2 个），请稍后再试。", "code": "busy", "key": "busy", "params": { "max": 2 } }
+```
+
+| `key` | `params` | 场景 |
+|---|---|---|
+| `busy` | `max` | 同时进行的任务超过上限 |
+| `no_image`、`empty_text`、`bad_params` | | 参数不对（400） |
+| `unreachable_ollama`、`unreachable_openai` | `host` | 连不上本地模型服务 |
+| `timeout_first`、`timeout_idle`、`timeout_total` | `s`（秒） | 三种超时 |
+| `model_missing`、`no_vision` | `model` | 没有这个模型 / 模型不支持图片 |
+| `llm_status` | `status`、`msg` | 模型服务返回了错误状态 |
+| `llm_error` | `msg` | 其他模型错误 |
+
+`code` 的含义不变，旧的客户端只看 `code` 和 `message` 也能用。手机原生插件的报错用同样的方式（见 [ios-plugin.md](ios-plugin.md)）。
 
 超时时间由环境变量控制：`LLM_FIRST_BYTE_TIMEOUT`（默认 180 秒，包含第一次加载模型）、`LLM_IDLE_TIMEOUT`（60 秒）、`LLM_TIMEOUT`（300 秒）、`SOLVE_TIMEOUT`（600 秒）。
