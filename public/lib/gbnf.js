@@ -1,6 +1,6 @@
 // 把输出格式（JSON Schema 的一个子集）转换成 llama.cpp 的 GBNF 语法。
 // 手机上直接用 llama.cpp 推理时，用它约束模型“只能输出符合格式的 JSON”，效果等同于 Ollama 的 format 参数。
-// 支持：object（按 required 顺序输出全部属性）、string（含 maxLength）、string 的 enum、array（含 maxItems）、number、integer、boolean。
+// 支持：object（按 required 顺序输出全部属性）、string（含 maxLength）、string 的 enum、array（含 minItems、maxItems）、number、integer、boolean。
 // 规则写法与 llama.cpp 自带的 json-schema-to-grammar 保持一致（space 最多 20 个缩进字符，防止模型无限输出空白）。
 
 const BASE = {
@@ -45,6 +45,12 @@ export function schemaToGbnf(schema) {
       case 'array': {
         const item = visit(s.items || { type: 'string' }, `${name}-item`);
         const r = ruleName(name);
+        if (s.minItems > 0) {
+          // 至少 minItems 个（翻译时要求和原文个数相同：minItems = maxItems）
+          const rest = `{${s.minItems - 1},${s.maxItems ? s.maxItems - 1 : ''}}`;
+          rules.set(r, `"[" space ${item} ("," space ${item})${rest} "]" space`);
+          return r;
+        }
         const rest = s.maxItems ? `{0,${s.maxItems - 1}}` : '*';
         rules.set(r, `"[" space (${item} ("," space ${item})${rest})? "]" space`);
         return r;

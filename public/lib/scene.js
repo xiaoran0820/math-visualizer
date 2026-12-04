@@ -3,6 +3,7 @@
 // 引擎只负责计算，渲染交给 render2d.js / render3d.js。
 
 import { parseExpression, collectVars, ParseError, toLatex, restoreEscapes } from './expr.js';
+import { WORDS } from './display-words.js';
 import * as G from './geom.js';
 
 const { pt, isPt, okPt, finite, EPS } = G;
@@ -86,7 +87,7 @@ export function isApprox(v) {
 export function formatValue(v) {
   if (v === null || v === undefined) return '—';
   if (typeof v === 'number') return fmtNum(v);
-  if (typeof v === 'boolean') return v ? '是' : '否';
+  if (typeof v === 'boolean') return v ? WORDS.yes : WORDS.no;
   if (typeof v === 'string') return v;
   if (v.T === 'point') return v.z === undefined ? `(${fmtNum(v.x)}, ${fmtNum(v.y)})` : `(${fmtNum(v.x)}, ${fmtNum(v.y)}, ${fmtNum(v.z)})`;
   if (v.T === 'angle') return `${fmtNum(v.deg)}°`;
@@ -147,7 +148,7 @@ function transform(v, f) {
     case 'circle': { const c = f(v.c); const e = f(G.vadd(v.c, pt(v.r, 0))); return { T: 'circle', c, r: G.dist(c, e) }; }
     case 'polygon': case 'polyline': return { ...v, pts: v.pts.map(f) };
     case 'brace': return { ...v, p: f(v.p), q: f(v.q) };
-    default: throw new ParseError('该类型的图形暂不支持变换');
+    default: throw new ParseError('该类型的图形暂不支持变换', 'noTransform');
   }
 }
 function vecOf(v) {
@@ -335,7 +336,15 @@ const CMD = {
   },
   Translate(obj, v) {
     const d = vecOf(v);
-    return d ? transform(obj, (P) => G.vadd(P, d)) : null;
+    if (!d) return null;
+    // 函数图像、平面参数曲线整体平移：g(x) = f(x − a) + b。模型常写 g(x) = Translate(f, (a, b))，
+    // 以前引擎不支持，算画面范围时抛错，整次分析失败（2026-12-01 练习时发现）
+    if (obj && obj.T === 'function') {
+      const { f, a, b } = obj, dx = d.x, dy = d.y;
+      return { T: 'function', f: (x) => f(x - dx) + dy, a: a + dx, b: b + dx };
+    }
+    if (obj && obj.T === 'curve' && !obj.fz) return { ...obj, fx: (t) => obj.fx(t) + d.x, fy: (t) => obj.fy(t) + d.y };
+    return transform(obj, (P) => G.vadd(P, d));
   },
   Dilate(obj, k, O) {
     const kk = toNum(k);
@@ -576,6 +585,7 @@ export class Scene {
     this.byName = new Map();
     this.errors = [];
     this.notes = [];
+    this.lateErrors = new Map(); // 对象 → 算画面范围时才出的错（见 computeView、buildScene）
     this.settings = { axes: null, grid: null, view: null };
     this.state = state;
     this.values = Object.create(null);
@@ -653,17 +663,17 @@ export class Scene {
         return node.op === '&&' ? (env) => truthy(a(env)) && truthy(b(env)) : (env) => truthy(a(env)) || truthy(b(env));
       }
       case 'tuple': {
-        if (node.items.length > 3) throw new ParseError('点的坐标最多 3 个');
+        if (node.items.length > 3) throw new ParseError('点的坐标最多 3 个', 'maxCoords');
         const fs = node.items.map(c);
         return (env) => {
           const v = fs.map((f) => toNum(f(env)));
           return pt(v[0], v[1], v[2]);
         };
       }
-      case 'eq': throw new ParseError('这里不能出现等号');
+      case 'eq': throw new ParseError('这里不能出现等号', 'noEquals');
       case 'call': return this.compileCall(node, locals);
     }
-    throw new ParseError('无法理解的表达式');
+    throw new ParseError('无法理解的表达式', 'badExpr');
   }
 
   compileVar(name, locals) {
@@ -688,7 +698,7 @@ export class Scene {
       const fs = parts.map((p) => this.compileVar(p, locals));
       return (env) => fs.reduce((acc, f) => mul(acc, f(env)), 1);
     }
-    throw new ParseError(`未定义的名称「${name}」`);
+    throw new ParseError(`未定义的名称「${name}」`, 'undefinedName', { name });
   }
 
   // 解析时拆开省略乘号的名字：ax → a·x，xe → x·e，xlnx → x·ln x，sinxcosx → sin x·cos x。
@@ -913,7 +923,7 @@ export class Scene {
 
     switch (name) {
       case 'If': {
-        if (args.length < 2) throw new ParseError('If 至少需要 2 个参数');
+        if (args.length < 2) throw new ParseError('If 至少需要 2 个参数', 'ifArgs');
         const fs = args.map(c);
         return (env) => {
           let i = 0;
@@ -922,7 +932,7 @@ export class Scene {
         };
       }
       case 'Function': {
-        if (args.length < 1) throw new ParseError('Function 缺少表达式');
+        if (args.length < 1) throw new ParseError('Function 缺少表达式', 'functionExpr');
         const ef = this.compile(args[0], this.withLocals(locals, ['x']));
         return this.makeFunction(ef, 'x', args[1] && c(args[1]), args[2] && c(args[2]));
       }
@@ -930,7 +940,7 @@ export class Scene {
         // Curve(x(t), y(t), t, a, b) 或三维 Curve(x(t), y(t), z(t), t, a, b)
         const is3 = args.length >= 6;
         const vi = is3 ? 3 : 2;
-        if (args.length < vi + 3 || args[vi].type !== 'var') throw new ParseError('Curve 的格式应为 Curve(x(t), y(t), t, 起点, 终点)');
+        if (args.length < vi + 3 || args[vi].type !== 'var') throw new ParseError('Curve 的格式应为 Curve(x(t), y(t), t, 起点, 终点)', 'curveFormat');
         const v = args[vi].name;
         const L = this.withLocals(locals, [v]);
         const fx = this.compile(args[0], L), fy = this.compile(args[1], L), fz = is3 ? this.compile(args[2], L) : null;
@@ -943,17 +953,17 @@ export class Scene {
         };
       }
       case 'Region': return this.compileRegion(args, locals);
-      case 'Slider': throw new ParseError('Slider 只能写成「名称 = Slider(最小值, 最大值, 初始值)」');
+      case 'Slider': throw new ParseError('Slider 只能写成「名称 = Slider(最小值, 最大值, 初始值)」', 'sliderInline');
     }
-    if (SETTINGS.has(name)) throw new ParseError(`${name} 需要单独写一行`);
+    if (SETTINGS.has(name)) throw new ParseError(`${name} 需要单独写一行`, 'ownLine', { name });
 
     if (MATH1[name] && args.length === 1) { const f = MATH1[name], a = c(args[0]); return (env) => f(a(env)); }
     if (name === 'log' || MATHN[name]) { const f = MATHN[name], fs = args.map(c); return (env) => f(fs.map((g) => g(env))); }
-    if (MATH1[name]) throw new ParseError(`${name} 只接受 1 个参数`);
+    if (MATH1[name]) throw new ParseError(`${name} 只接受 1 个参数`, 'oneArg', { name });
 
     name = ALIASES[name] || name;
     const fn = CMD[name];
-    if (!fn) throw new ParseError(`未知命令「${node.name}」`);
+    if (!fn) throw new ParseError(`未知命令「${node.name}」`, 'unknownCommand', { name: node.name });
     // 被积函数直接写成式子：Integral(abs(cos(x)), 0, t)、Integral(1/(1 + u^2), -x, x)、IntegralBetween(x^2, x, 0, 1)。
     // 积分变量见 integrandVar；写函数名 f 或 f(x) 时不变
     if (name === 'Integral' || name === 'IntegralBetween') {
@@ -982,7 +992,7 @@ export class Scene {
   compileRegion(args, locals) {
     const L = this.withLocals(locals, ['x', 'y']);
     const cons = args.map((a) => {
-      if (a.type !== 'cmp' && a.type !== 'logic') throw new ParseError('Region 的参数应为不等式，如 x + y <= 4');
+      if (a.type !== 'cmp' && a.type !== 'logic') throw new ParseError('Region 的参数应为不等式，如 x + y <= 4', 'regionArgs');
       const pred = this.compile(a, L);
       let lin = null;
       if (a.type === 'cmp' && a.ops.length === 1 && a.ops[0] !== '==' && a.ops[0] !== '!=') {
@@ -1063,8 +1073,8 @@ export class Scene {
       const coordEq = !m[2] && m[3] === '=' && /^[xy]$/.test(m[1]); // y = 2x + 1、x = 3 是方程；z = 2x + y 是二元函数
       if (!coordEq) { name = m[1]; fvar = m[2] ? m[2].replace(/\s+/g, '') : null; sep = m[3]; rhs = src.slice(m[0].length); }
     }
-    if (name && this.byName.has(name)) throw new ParseError(`名称「${name}」已经定义过了`);
-    if (name && (CMD[name] || MATH1[name] || name in CONSTANTS) && name !== 'e') throw new ParseError(`「${name}」是保留字，请换一个名字`);
+    if (name && this.byName.has(name)) throw new ParseError(`名称「${name}」已经定义过了`, 'duplicateName', { name });
+    if (name && (CMD[name] || MATH1[name] || name in CONSTANTS) && name !== 'e') throw new ParseError(`「${name}」是保留字，请换一个名字`, 'reservedName', { name });
 
     // 表格：单元格里的文字可以不加引号——小模型在 JSON 里写一串带引号的单元格时，常把转义写错
     const tm = /^(Row|Table)\s*\(([\s\S]*)\)\s*$/.exec(rhs.trim());
@@ -1091,7 +1101,7 @@ export class Scene {
       if (ast.name === 'ZoomIn' || ast.name === 'SetView') {
         const [x0, y0, x1, y1] = vals.map(toNum);
         if ([x0, y0, x1, y1].every(finite) && x1 > x0 && y1 > y0) this.settings.view = { x0, x1, y0, y1 };
-        else throw new ParseError('ZoomIn 的格式为 ZoomIn(xmin, ymin, xmax, ymax)');
+        else throw new ParseError('ZoomIn 的格式为 ZoomIn(xmin, ymin, xmax, ymax)', 'zoomFormat');
       }
       return null;
     }
@@ -1102,8 +1112,10 @@ export class Scene {
       compute = this.makeFunction2(this.compile(ast, this.withLocals(null, fvar.split(','))), fvar.split(','));
     } else if (fvar) {
       kindHint = 'function';
-      const fe = this.compile(ast, this.withLocals(null, [fvar]));
-      compute = isCall('Function') || isCall('Derivative') ? fe : this.makeFunction(fe, fvar);
+      // g(x) = Translate(f, (a, b))、g(x) = Translate(f(x), (a, b))：右边整个就是平移后的函数，不是逐点计算的式子
+      const whole = isCall('Translate') && this.isFunctionRef(ast.args[0]);
+      const fe = this.compile(ast, whole ? null : this.withLocals(null, [fvar]));
+      compute = isCall('Function') || isCall('Derivative') || whole ? fe : this.makeFunction(fe, fvar);
       // f'(x)、f''(x) 就是 f 的导函数：和程序求出的导数核对，对不上就改用程序求的。
       // 2B 自己求导常出错（R7-1 把 log((eˣ+e⁻ˣ)/2) 的导数写成了 (eˣ+e⁻ˣ)/2）
       const base = name && /'$/.test(name) ? name.slice(0, -1) : null;
@@ -1121,10 +1133,10 @@ export class Scene {
       compute = this.compileRegion([ast], null);
       kindHint = 'region';
     } else if (isCall('Slider')) {
-      if (!name) throw new ParseError('滑块需要名字，例如 a = Slider(-2, 4, 1)');
+      if (!name) throw new ParseError('滑块需要名字，例如 a = Slider(-2, 4, 1)', 'sliderName');
       const vals = ast.args.map((a) => toNum(this.compile(a, null)(this.env())));
       let [min, max, init, step] = vals;
-      if (!finite(min) || !finite(max) || max <= min) throw new ParseError('Slider 的格式为 Slider(最小值, 最大值, 初始值)');
+      if (!finite(min) || !finite(max) || max <= min) throw new ParseError('Slider 的格式为 Slider(最小值, 最大值, 初始值)', 'sliderFormat');
       if (!finite(init)) init = min;
       init = Math.min(max, Math.max(min, init));
       if (!finite(step) || step <= 0) step = niceStep((max - min) / 100);
@@ -1196,7 +1208,7 @@ export class Scene {
     const v = compute(env);
     obj.value = normalizeValue(v);
     obj.kind = kindOf(obj.value) || kindHint;
-    if (!obj.kind) throw new ParseError('无法确定这条命令要画什么');
+    if (!obj.kind) throw new ParseError('无法确定这条命令要画什么', 'whatToDraw');
     if (obj.labelFn) obj.labelText = obj.labelFn(env);
     this.values[objName] = obj.value;
     this.objects.push(obj);
@@ -1265,11 +1277,19 @@ export class Scene {
     return false;
   }
 
+  // f、f(x)、f(t)：指已经定义的函数 f 本身
+  isFunctionRef(a) {
+    if (!a) return false;
+    if (a.type === 'var') return this.byName.get(a.name)?.kind === 'function';
+    return a.type === 'call' && a.args.length === 1 && a.args[0].type === 'var' && /^[xt]$/.test(a.args[0].name)
+      && this.byName.get(a.name)?.kind === 'function';
+  }
+
   recompute() {
     const env = this.env();
     for (const o of this.objects) {
       let v = null;
-      try { v = normalizeValue(o.compute(env)); } catch { v = null; }
+      if (!o.broken) { try { v = normalizeValue(o.compute(env)); } catch { v = null; } }
       o.value = v;
       this.values[o.name] = v;
       if (o.labelFn) { try { o.labelText = o.labelFn(env); } catch { /* 保留旧标签 */ } }
@@ -1299,25 +1319,30 @@ export class Scene {
     const anchors = [];
     const funcs = [];
     const addA = (x, y) => { if (finite(x) && finite(y) && Math.abs(x) < 1e5 && Math.abs(y) < 1e5) anchors.push([x, y]); };
+    // 函数、曲线、区域的式子要到这里才逐点计算。计算时出错的对象（如 Translate 作用在不能平移的对象上）记下来，
+    // 由 buildScene 记成那一行的命令错误；以前会一路抛到最外层，整次分析失败（2026-12-01 练习时发现）
+    const late = (o, e) => { if (!this.lateErrors.has(o)) this.lateErrors.set(o, e); };
     const visit = () => {
       for (const o of this.objects) {
         if (o.tags.has('hidden')) continue;
         const v = o.value;
         if (!v || typeof v !== 'object') continue;
-        switch (v.T) {
-          case 'point': addA(v.x, v.y); break;
-          case 'line': addA(v.p.x, v.p.y); addA(v.q.x, v.q.y); break;
-          case 'circle': case 'arc': case 'sector': addA(v.c.x - v.r, v.c.y - v.r); addA(v.c.x + v.r, v.c.y + v.r); break;
-          case 'polygon': case 'polyline': v.pts.forEach((p) => addA(p.x, p.y)); break;
-          case 'text': if (v.pos) addA(v.pos.x, v.pos.y); break;
-          case 'brace': addA(v.p.x, v.p.y); addA(v.q.x, v.q.y); break;
-          case 'angle': addA(v.B.x, v.B.y); break;
-          case 'integral': addA(v.a, 0); addA(v.b, 0); addA(v.a, v.f.f(v.a)); addA(v.b, v.f.f(v.b)); break;
-          case 'function': funcs.push(v); functionAnchors(v, addA); break;
-          case 'curve': for (let i = 0; i <= 60; i++) { const t = v.t0 + ((v.t1 - v.t0) * i) / 60; addA(v.fx(t), v.fy(t)); } break;
-          case 'implicit': implicitAnchors(v, addA); break;
-          case 'region': if (v.linear) regionAnchors(v, addA); break;
-        }
+        try {
+          switch (v.T) {
+            case 'point': addA(v.x, v.y); break;
+            case 'line': addA(v.p.x, v.p.y); addA(v.q.x, v.q.y); break;
+            case 'circle': case 'arc': case 'sector': addA(v.c.x - v.r, v.c.y - v.r); addA(v.c.x + v.r, v.c.y + v.r); break;
+            case 'polygon': case 'polyline': v.pts.forEach((p) => addA(p.x, p.y)); break;
+            case 'text': if (v.pos) addA(v.pos.x, v.pos.y); break;
+            case 'brace': addA(v.p.x, v.p.y); addA(v.q.x, v.q.y); break;
+            case 'angle': addA(v.B.x, v.B.y); break;
+            case 'integral': addA(v.a, 0); addA(v.b, 0); addA(v.a, v.f.f(v.a)); addA(v.b, v.f.f(v.b)); break;
+            case 'function': functionAnchors(v, addA); funcs.push([o, v]); break;
+            case 'curve': for (let i = 0; i <= 60; i++) { const t = v.t0 + ((v.t1 - v.t0) * i) / 60; addA(v.fx(t), v.fy(t)); } break;
+            case 'implicit': implicitAnchors(v, addA); break;
+            case 'region': if (v.linear) regionAnchors(v, addA); break;
+          }
+        } catch (e) { late(o, e); }
       }
     };
     visit();
@@ -1349,11 +1374,13 @@ export class Scene {
       // 在当前 x 范围内采样函数值，取分位数，避免渐近线把 y 轴范围拉得过大
       const pad = (x1 - x0) * 0.15;
       const ys = [];
-      for (const fv of funcs) {
+      for (const [o, fv] of funcs) {
+        if (this.lateErrors.has(o)) continue;
         for (let i = 0; i <= 200; i++) {
           const x = x0 - pad + ((x1 - x0 + 2 * pad) * i) / 200;
           if (x < fv.a || x > fv.b) continue;
-          const y = fv.f(x);
+          let y;
+          try { y = fv.f(x); } catch (e) { late(o, e); break; }
           if (finite(y)) ys.push(y);
         }
       }
@@ -1488,7 +1515,14 @@ export function buildScene(commands, state = {}) {
     const m = LHS_RE.exec(String(line).trim());
     if (m && !definedAt.has(m[1])) definedAt.set(m[1], i);
   });
-  const fail = (i, e) => scene.errors.push({ line: i, src: String(lines[i]).trim(), message: e instanceof ParseError ? e.message : `出错：${e.message}` });
+  // message 是中文原文（显示在“作图命令”下面，也原样发给模型修正）；ui 只给界面按语言显示，不可枚举，
+  // 所以 JSON（评测结果、发给服务端的修正请求）里和以前完全一样
+  const fail = (i, e) => {
+    const parsed = e instanceof ParseError;
+    const err = { line: i, src: String(lines[i]).trim(), message: parsed ? e.message : `出错：${e.message}` };
+    Object.defineProperty(err, 'ui', { value: parsed && e.key ? [e.key, e.params || {}] : ['internal', { msg: String(e.message) }] });
+    scene.errors.push(err);
+  };
   let deferred = [];
   // 小模型偶尔把整段命令重复输出好几遍：完全相同的行只执行一次
   const seen = new Set();
@@ -1515,7 +1549,14 @@ export function buildScene(commands, state = {}) {
   }
   deferred.forEach((d) => fail(d.i, d.e));
   if (dup) scene.notes.push(`跳过了 ${dup} 条重复的命令`);
-  scene.errors.sort((a, b) => a.line - b.line);
   if (scene.mode === '2d') scene.setRange(scene.computeView());
+  // 算画面范围时才出错的对象（见 computeView）：记成那一行的命令错误（会交给修正），值清空，之后重算、画图、核对都跳过它
+  for (const [o, e] of scene.lateErrors) {
+    if (o.lineNo >= 0) fail(o.lineNo, e);
+    o.broken = true;
+    o.value = null;
+    scene.values[o.name] = null;
+  }
+  scene.errors.sort((a, b) => a.line - b.line);
   return scene;
 }

@@ -590,7 +590,12 @@ function angleLabelPos(v, board) {
   return { x: B.x + (Math.cos(t) * r) / ux, y: B.y + (Math.sin(t) * r) / uy };
 }
 
+// 函数、曲线的式子在这里逐点计算；个别点算出错时不画这一条，不让整张图停掉（2026-12-01）
 export function curveData(v, board, scene) {
+  try { return curveDataRaw(v, board, scene); } catch { return { xs: [], ys: [] }; }
+}
+
+function curveDataRaw(v, board, scene) {
   const empty = { xs: [], ys: [] };
   if (!v || typeof v !== 'object') return empty;
   const B = bbox(board);
@@ -618,8 +623,12 @@ export function curveData(v, board, scene) {
   // scene 参数保留给以后需要上下文的对象
 }
 
-// 标签锚点
+// 标签锚点（式子算出错时不放标签，同上）
 function anchorOf(v, board) {
+  try { return anchorOfRaw(v, board); } catch { return { x: NaN, y: NaN }; }
+}
+
+function anchorOfRaw(v, board) {
   const B = bbox(board);
   const none = { x: NaN, y: NaN };
   if (!v || typeof v !== 'object') return none;

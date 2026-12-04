@@ -26,7 +26,7 @@ export class ImageEditor {
       img = await new Promise((resolve, reject) => {
         const el = new Image();
         el.onload = () => resolve(el);
-        el.onerror = () => reject(new Error('无法读取这张图片'));
+        el.onerror = () => reject(Object.assign(new Error('无法读取这张图片'), { key: 'image_unreadable' }));
         el.src = URL.createObjectURL(blob);
       });
     }

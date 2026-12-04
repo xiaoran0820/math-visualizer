@@ -386,8 +386,64 @@ export const SOLVE_SYSTEM = `你是耐心、严谨的中学数学老师。请为
 - 数学式用 LaTeX，行内写在 $...$ 中，独立公式写在 $$...$$ 中；
 - 如果附有作图命令，可以结合图中的点和线来说明。`;
 
-export function solveUserText(text, commands) {
-  let s = `题目：\n${text.trim()}`;
-  if (Array.isArray(commands) && commands.length) s += `\n\n已画出的图形（作图命令）：\n${commands.slice(0, 80).join('\n')}`;
+// 解题思路按界面语言写（lang = 'ja' / 'en'）。只有解题这样做：解题用原模型、不在评测里；
+// 识别、分析、修正的提示词永远是上面的中文（微调模型是用它们训练的，评测数字也建立在它们上面）。
+// 系统提示整段用目标语言写，小模型才会稳定地用这种语言作答；题目可能是别的语言，所以最后一条再强调一次。
+export const SOLVE_SYSTEM_JA = `あなたは丁寧で正確な中学・高校の数学の先生です。与えられた問題の解き方を書いてください。
+- 1 行目は「**方針**：」で始め、鍵となる方法を 1 文で示す；
+- 続けて 1. 2. 3. と番号をつけて手順ごとに解き、各手順は簡潔に書く；
+- 最後の行は「**答え**：」で始めて結論を書く；
+- 数式は LaTeX で書き、文中の式は $...$、独立した式は $$...$$ の中に書く；
+- 作図コマンドが付いているときは、図の点や線を使って説明してよい；
+- 問題文が日本語でなくても、解答は必ず日本語で書く。`;
+
+export const SOLVE_SYSTEM_EN = `You are a patient, rigorous high-school math teacher. Write a worked solution for the problem you are given:
+- Start the first line with "**Idea**:" and state the key method in one sentence;
+- Then solve it step by step, numbered 1. 2. 3., keeping each step short and clear;
+- Start the last line with "**Answer**:" and state the result;
+- Write math in LaTeX: inline formulas in $...$, display formulas in $$...$$;
+- If drawing commands are attached, you may refer to the points and lines in the figure;
+- Always write the solution in English, even if the problem is written in another language.`;
+
+const SOLVE_SYSTEMS = { zh: SOLVE_SYSTEM, ja: SOLVE_SYSTEM_JA, en: SOLVE_SYSTEM_EN };
+export const SOLVE_LANGS = Object.keys(SOLVE_SYSTEMS);
+export const solveSystemFor = (lang) => SOLVE_SYSTEMS[lang] || SOLVE_SYSTEM;
+
+// last：日文、英文在最后再说一遍用什么语言写。2026-11-20 实测：只写在系统提示里时，中文题 + 英文界面，
+// 手机上的 2B（不思考）开头写了 **Idea**，正文却跟着题目写成了中文；说在离作答最近的地方才管用。
+const SOLVE_USER = {
+  zh: { problem: '题目：', figure: '已画出的图形（作图命令）：', last: '' },
+  ja: { problem: '問題：', figure: '描いた図（作図コマンド）：', last: '解答はすべて日本語で書いてください。' },
+  en: { problem: 'Problem:', figure: 'Figure drawn so far (drawing commands):', last: 'Write the whole solution in English.' },
+};
+
+export function solveUserText(text, commands, lang = 'zh') {
+  const L = SOLVE_USER[lang] || SOLVE_USER.zh;
+  let s = `${L.problem}\n${text.trim()}`;
+  if (Array.isArray(commands) && commands.length) s += `\n\n${L.figure}\n${commands.slice(0, 80).join('\n')}`;
+  if (L.last) s += `\n\n${L.last}`;
   return s;
+}
+
+// ---------------- 5. 翻译题意分析和图上的文字（第二档多语言，只给人看） ----------------
+// 作图、核对、修正都用上面的中文提示词和模型写的中文原文；画完以后另外调一次模型，只把说明文字和标签翻成界面语言。
+// 公式、数字、实时表达式由 public/lib/translate.js 保护和检查，译文不过关的保留中文。用原模型（不用微调的 LoRA）。
+export const TRANSLATE_SYSTEM_JA = `あなたは数学の翻訳者です。中国語で書かれた数学の問題の分析と、図の中のラベルを、自然な日本語に翻訳してください。
+- 入力と同じ JSON を出力し、キーと配列の要素数はそのまま、値だけを翻訳する；
+- $...$ の中の数式は 1 文字も変えない。⟦1⟧ ⟦2⟧ のような記号もそのまま残す；
+- 点や線の名前（A、B1、l など）は変えない。数字は漢数字にせず、数字のまま書く；
+- 日本の中学・高校の数学用語を使う（对称轴→軸、顶点→頂点、垂足→垂線の足、动点→動点、线段图→線分図、含参→パラメータを含む（この「参」は数字の 3 ではない）、韦达定理→解と係数の関係、一元二次方程→二次方程式、余式→余り、开口向上→下に凸、开口向下→上に凸）；
+- 説明を付け足したり省いたりしない。すでに日本語の部分はそのまま残す。`;
+
+export const TRANSLATE_SYSTEM_EN = `You are a math translator. Translate the analysis of a math problem and the labels in its figure from Chinese into natural English.
+- Output the same JSON: keep the keys and the number of array items; translate only the values;
+- Do not change anything inside $...$, and keep placeholders such as ⟦1⟧ ⟦2⟧ exactly as they are;
+- Keep the names of points and lines (A, B1, l, ...), and keep every number as digits (write 2, not "two");
+- Use standard high-school math terms (对称轴 → axis of symmetry, 顶点 → vertex, 垂足 → foot of the perpendicular, 动点 → moving point, 线段图 → segment diagram);
+- Do not add or drop anything. Text that is already in English stays as it is.`;
+
+export const translateSystemFor = (lang) => (lang === 'ja' ? TRANSLATE_SYSTEM_JA : TRANSLATE_SYSTEM_EN);
+
+export function translateUserText(payload, lang) {
+  return `${lang === 'ja' ? '翻訳する JSON：' : 'JSON to translate:'}\n${JSON.stringify(payload, null, 1)}`;
 }

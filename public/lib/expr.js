@@ -3,7 +3,17 @@
 // 比较与逻辑运算（用于 If / Region）、度数 30°、字符串 "..."，
 // 以及常见 Unicode / LaTeX 写法（π、√、²、≤、\frac{}{}、\sqrt{} 等）。
 
-export class ParseError extends Error {}
+import { WORDS } from './display-words.js';
+
+// message 是中文原文：会显示在“作图命令”下面，也会原样发给模型修正（scene.js、constraints.js 还会从里面读出名字），
+// 所以永远不翻译。key、params 只给界面按语言显示用（public/lib/i18n/ 里的 scene.* 文字）。
+export class ParseError extends Error {
+  constructor(message, key = null, params = {}) {
+    super(message);
+    this.key = key;
+    this.params = params;
+  }
+}
 
 const SUBSCRIPTS = { '₀': '0', '₁': '1', '₂': '2', '₃': '3', '₄': '4', '₅': '5', '₆': '6', '₇': '7', '₈': '8', '₉': '9' };
 const GREEK_LATEX = 'alpha beta gamma delta epsilon theta lambda mu rho sigma tau phi omega'.split(' ');
@@ -18,6 +28,14 @@ export function restoreEscapes(s) {
     .replace(/\t(?=[a-z])/g, '\\t')
     .replace(/\r(?=(?:ight|ho(?![a-z])|angle|ceil|floor))/g, '\\r')
     .replace(/\n(?=(?:eq|eg|e(?![a-z])|u(?![a-z])|abla|ot(?![a-z])|ewline))/g, '\\n');
+}
+
+// 给人看的说明文字（题意分析、译文）里，公式中的“\\ + 字母”是转义多做了一次：KaTeX 会把 \\perp 显示成换行加 perp，
+// 这里改回一个反斜杠。只用于说明文字：作图命令的字符串里 \\ 是合法的转义，不能这样改。
+// （训练数据 10 万多个说明字段里一次也没有这种写法，不会误伤；4B 偶尔会写出来。）
+export function collapseMathBackslashes(s) {
+  if (typeof s !== 'string') return s;
+  return s.split(/(\$\$[\s\S]*?\$\$|\$[^$\n]*\$)/).map((part, i) => (i % 2 ? part.replace(/\\\\(?=[A-Za-z])/g, '\\') : part)).join('');
 }
 
 // 把 LaTeX / Unicode 写法统一成 ASCII 表达式（只处理字符串字面量之外的部分）
@@ -132,7 +150,7 @@ export function tokenize(src, splitIdent = null) {
         if (src[j] === '\\' && j + 1 < src.length && (src[j + 1] === '"' || src[j + 1] === '\\')) { s += src[j + 1]; j += 2; continue; }
         s += src[j++];
       }
-      if (j >= src.length) throw new ParseError('字符串缺少结束引号');
+      if (j >= src.length) throw new ParseError('字符串缺少结束引号', 'unterminatedString');
       toks.push({ t: 'str', v: s, pos: i });
       i = j + 1;
       continue;
@@ -158,7 +176,7 @@ export function tokenize(src, splitIdent = null) {
       i++;
       continue;
     }
-    throw new ParseError(`无法识别的字符「${c}」`);
+    throw new ParseError(`无法识别的字符「${c}」`, 'badChar', { c });
   }
   toks.push({ t: 'eof', pos: src.length });
   return toks;
@@ -184,7 +202,7 @@ export function parseExpression(src, opts = {}) {
   const isOp = (tok, v) => tok.t === 'op' && tok.v === v;
   const expect = (v) => {
     const tok = next();
-    if (!isOp(tok, v)) throw new ParseError(`缺少「${v}」`);
+    if (!isOp(tok, v)) throw new ParseError(`缺少「${v}」`, 'missingToken', { v });
   };
   const startsPrimary = (tok) => tok.t === 'num' || tok.t === 'id' || isOp(tok, '(');
   // 现在在几层绝对值 |…| 里面（括号、函数参数里从 0 重新算）：在里面时，算式后面的 | 是右边的竖线；
@@ -204,7 +222,7 @@ export function parseExpression(src, opts = {}) {
       args.push(parseExpr(0));
       const tok = next();
       if (isOp(tok, ')')) return args;
-      if (!isOp(tok, ',') && !isOp(tok, ';')) throw new ParseError('参数之间缺少逗号或右括号');
+      if (!isOp(tok, ',') && !isOp(tok, ';')) throw new ParseError('参数之间缺少逗号或右括号', 'missingComma');
     }
   }
 
@@ -265,8 +283,8 @@ export function parseExpression(src, opts = {}) {
     if (isOp(tok, '-')) return { type: 'neg', arg: parseExpr(7) };
     if (isOp(tok, '+')) return parseExpr(7);
     if (isOp(tok, '!')) return { type: 'not', arg: parseExpr(7) };
-    if (tok.t === 'eof') throw new ParseError('表达式不完整');
-    throw new ParseError(`意外的符号「${tok.v}」`);
+    if (tok.t === 'eof') throw new ParseError('表达式不完整', 'incomplete');
+    throw new ParseError(`意外的符号「${tok.v}」`, 'unexpected', { v: tok.v });
   }
 
   function parseExpr(minBp) {
@@ -316,7 +334,7 @@ export function parseExpression(src, opts = {}) {
   if (peek().t === 'str') label = next().v;
   if (peek().t !== 'eof') {
     const tok = peek();
-    throw new ParseError(`多余的内容「${tok.v ?? ''}」`);
+    throw new ParseError(`多余的内容「${tok.v ?? ''}」`, 'extra', { v: tok.v ?? '' });
   }
   return { ast, label };
 }
@@ -409,7 +427,7 @@ export function toLatex(n) {
         const rows = [];
         let i = 0;
         for (; i + 1 < a.length; i += 2) rows.push(`${a[i + 1]}, & ${a[i]}`);
-        if (i < a.length) rows.push(`${a[i]}, & \\text{其他}`);
+        if (i < a.length) rows.push(`${a[i]}, & \\text{${WORDS.otherwise}}`);
         return `\\begin{cases}${rows.join('\\\\')}\\end{cases}`;
       }
       return `\\mathrm{${n.name.replace(/[^A-Za-z0-9]/g, '')}}\\left(${a.join(',\\ ')}\\right)`;

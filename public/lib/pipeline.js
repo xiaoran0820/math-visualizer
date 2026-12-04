@@ -6,9 +6,10 @@
 //   4. 全部满足，或者用完次数就停止。题目里提取不到条件时，只按“命令是否出错”判断。
 import { buildScene } from './scene.js';
 import { parsePartialJSON, PARTIAL } from './partial-json.js';
-import { restoreEscapes } from './expr.js';
+import { restoreEscapes, collapseMathBackslashes } from './expr.js';
 import { judgeRepair } from './repair.js';
 import { extractFacts, verifyFacts, completeFigure, describeViolations } from './constraints.js';
+import { selfcheck } from './selfcheck.js';
 
 export const PIPELINE_DEFAULTS = {
   maxAnalyses: 3, // 最多生成几版（第一版之后的都是“重新生成”）
@@ -18,6 +19,13 @@ export const PIPELINE_DEFAULTS = {
   // 已经用掉这么多时间，就不再修正、重新生成，直接用已有的最好一版。
   // 快的设备（电脑、新手机）几乎碰不到；慢的设备只生成一次，不让用户干等。
   timeBudgetMs: 45000,
+  // 两个开关（2026-12-03 任务二，默认关；关着时流程和以前一字不差，train/evolve/window1.mjs 用已有输出重放新旧两版逐题对照）：
+  // selfcheck：不依赖答案的自查（selfcheck.js）。查出问题就不算“全部满足”、接着重新生成；选最好的一版时，前三项一样的，
+  //   图上的问题少的优先，再看说明和图对不上的少的。不触发修正（修正提示词里“自查”一节在 prompts.js，另一个窗口再加）。
+  //   写成对象时是传给 selfcheck 的选项，如 { unresolved: true }（“{…} 没算出来”也算问题）。
+  // stripChoices：提取题目条件之前先去掉选择题的选项（constraints.js 的 stripChoiceOptions）。
+  selfcheck: false,
+  stripChoices: false,
 };
 
 // 评测用的几种流程
@@ -25,6 +33,9 @@ export const PIPELINE_PRESETS = {
   baseline: { facts: false, maxAnalyses: 1, repair: true }, // 改进前：生成一次，出错时修正一次
   verified: { facts: true, maxAnalyses: 1, repair: true }, // 核对 + 补全 + 针对性修正
   best3: { facts: true, maxAnalyses: 3, repair: true }, // 再加最多两次重新生成
+  // 开关对比（任务二，docs/self-evolve.md 第 7 节）：都和 best3 只差一个开关
+  'best3-selfcheck': { facts: true, maxAnalyses: 3, repair: true, selfcheck: true },
+  'best3-nochoices': { facts: true, maxAnalyses: 3, repair: true, stripChoices: true },
 };
 
 // 小模型偶尔陷入重复：同一条（或同一组）命令反复写，直到写满长度上限。
@@ -99,6 +110,27 @@ export function cleanCommands(list) {
   return list.map((c) => restoreEscapes(String(c))).map((c) => c.replace(/^\s*\d+[.、)]\s*(?=[A-Za-z])/, '').trim()).filter(Boolean);
 }
 
+// 题意分析里给人看的字段（标题、已知、所求、作图依据、看图要点）
+export const TEXT_FIELDS = ['title', 'knowns', 'goal', 'layout', 'insight'];
+const fixText = (v) => (typeof v === 'string' ? collapseMathBackslashes(restoreEscapes(v)) : v);
+
+// 说明字段：还原被 JSON 吃掉的反斜杠，去掉公式里多出的反斜杠。模型还在输出时的预览也用它，
+// 免得先闪过“	riangle”这样的字、等结果出来才变对。作图命令不在这里处理（见 cleanCommands）。
+export function fixAnalysisText(a) {
+  if (!a || typeof a !== 'object') return a;
+  const out = { ...a };
+  for (const k of TEXT_FIELDS) {
+    const v = a[k];
+    if (typeof v === 'string') out[k] = fixText(v);
+    else if (Array.isArray(v)) {
+      const arr = v.map(fixText);
+      if (v[PARTIAL]) arr[PARTIAL] = v[PARTIAL];
+      out[k] = arr;
+    }
+  }
+  return out;
+}
+
 // 模型输出 → 分析结果（容忍被截断的 JSON；还原被 JSON 吃掉的反斜杠）
 export function parseAnalysis(text) {
   let a = null;
@@ -108,7 +140,7 @@ export function parseAnalysis(text) {
   const out = {};
   for (const [k, v] of Object.entries(a)) out[k] = fix(v);
   out.commands = cleanCommands(a.commands);
-  return out;
+  return fixAnalysisText(out);
 }
 
 export function parseRepair(text) {
@@ -138,7 +170,7 @@ export function better(a, b) {
   return a.errors.length < b.errors.length;
 }
 
-const summarize = (c) => ({ errors: c.errors.length, sat: c.sat, total: c.total, added: c.added.length });
+const summarize = (c) => ({ errors: c.errors.length, sat: c.sat, total: c.total, added: c.added.length, ...(c.selfcheck ? { selfcheck: c.selfcheck.length } : {}) });
 
 /**
  * @param {object} p
@@ -152,12 +184,25 @@ const summarize = (c) => ({ errors: c.errors.length, sat: c.sat, total: c.total,
  */
 export async function runPipeline({ text, image = null, hint = '', model, api, signal, options = {}, onEvent = () => {} }) {
   const opt = { ...PIPELINE_DEFAULTS, ...options };
-  const extracted = opt.facts ? extractFacts(text) : null;
+  const extracted = opt.facts ? extractFacts(text, { stripChoices: !!opt.stripChoices }) : null;
   const emit = (type, data = {}) => onEvent({ type, ...data });
   emit('facts', { facts: extracted?.facts || [] });
   const attempts = [];
   let best = null, calls = 0, repaired = false;
-  const setBest = (c) => { if (better(c, best)) { best = c; emit('best', { candidate: c }); } };
+  // 自查开关关着时，下面三个就是原来的 c、isPerfect、better
+  const withSelf = (c) => {
+    if (!opt.selfcheck || !c) return c;
+    const issues = c.drawable ? selfcheck({ question: text, analysis: c.analysis, scene: c.scene, options: typeof opt.selfcheck === 'object' ? opt.selfcheck : {} }) : [];
+    return { ...c, selfcheck: issues };
+  };
+  const selfCount = (c, target) => (c?.selfcheck || []).filter((i) => i.target === target).length;
+  const perfect = (c) => isPerfect(c) && (!opt.selfcheck || !c.selfcheck?.length);
+  const betterOf = (a, b) => {
+    if (!opt.selfcheck || !a || !b || a.drawable !== b.drawable || a.sat !== b.sat || a.errors.length !== b.errors.length) return better(a, b);
+    const d = selfCount(a, 'commands') - selfCount(b, 'commands');
+    return d !== 0 ? d < 0 : selfCount(a, 'text') < selfCount(b, 'text');
+  };
+  const setBest = (c) => { if (betterOf(c, best)) { best = c; emit('best', { candidate: c }); } };
 
   const analyzeOnce = async (k) => {
     const temperature = opt.temperatures[Math.min(k, opt.temperatures.length - 1)];
@@ -174,7 +219,7 @@ export async function runPipeline({ text, image = null, hint = '', model, api, s
       emit('analyze-done', { attempt: k + 1, candidate: null, seconds, stats });
       return null;
     }
-    const cand = { ...evaluateCommands(analysis.commands, extracted), analysis, source: k === 0 ? 'first' : `retry${k}` };
+    const cand = withSelf({ ...evaluateCommands(analysis.commands, extracted), analysis, source: k === 0 ? 'first' : `retry${k}` });
     attempts.push({ kind: 'analyze', attempt: k + 1, temperature, seconds, tokensPerSecond: stats?.tokensPerSecond, looped, ...summarize(cand) });
     emit('analyze-done', { attempt: k + 1, candidate: cand, seconds, stats });
     return cand;
@@ -193,9 +238,9 @@ export async function runPipeline({ text, image = null, hint = '', model, api, s
     let next = null, accepted = false, reason;
     if (!fixed.length) reason = '模型没有给出新的命令';
     else {
-      next = { ...evaluateCommands(fixed, extracted), analysis: { ...cand.analysis, commands: fixed }, source: 'repair' };
+      next = withSelf({ ...evaluateCommands(fixed, extracted), analysis: { ...cand.analysis, commands: fixed }, source: 'repair' });
       if (opt.facts && cand.total > 0) {
-        accepted = better(next, cand);
+        accepted = betterOf(next, cand);
         reason = accepted ? `题目条件 ${next.sat}/${next.total}${next.errors.length ? `，还有 ${next.errors.length} 处错误` : ''}` : '修正后没有变得更好';
       } else {
         // 没有可核对的条件时，沿用原来的严格判定：错误减少、对象不减少、原本正确的对象不能被改动
@@ -228,7 +273,7 @@ export async function runPipeline({ text, image = null, hint = '', model, api, s
       break;
     }
     if (cand) setBest(cand);
-    if (isPerfect(best)) break;
+    if (perfect(best)) break;
     if (opt.repair && !repaired && best && (best.errors.length || best.sat < best.total) && withinBudget()) {
       repaired = true;
       try {
@@ -238,9 +283,9 @@ export async function runPipeline({ text, image = null, hint = '', model, api, s
         if (signal?.aborted) throw e;
         emit('attempt-error', { error: e });
       }
-      if (isPerfect(best)) break;
+      if (perfect(best)) break;
     }
   }
-  if (!best) throw new Error('本地模型没有返回有效的分析结果，请重试，或换一个更大的模型。');
-  return { best, extracted, attempts, calls, budgetHit: budgetHit && !isPerfect(best) };
+  if (!best) throw Object.assign(new Error('本地模型没有返回有效的分析结果，请重试，或换一个更大的模型。'), { key: 'no_result' });
+  return { best, extracted, attempts, calls, budgetHit: budgetHit && !perfect(best) };
 }
