@@ -22,10 +22,13 @@ export const config = {
   },
 };
 
+// message 是中文原文；key、params 让界面按语言显示（public/lib/i18n/ 里的 err.*，中文界面直接用原文）
 export class LlmError extends Error {
-  constructor(message, code = 'llm_error') {
+  constructor(message, code = 'llm_error', key = null, params = {}) {
     super(message);
     this.code = code;
+    this.key = key;
+    this.params = params;
   }
 }
 
@@ -45,8 +48,8 @@ export function isLocalEndpoint(url = endpoint()) {
 
 function unreachable() {
   return config.provider === 'ollama'
-    ? new LlmError(`无法连接本地模型服务 Ollama（${config.ollamaHost}）。请先打开 Ollama 应用，或在终端运行 ollama serve。`, 'unreachable')
-    : new LlmError(`无法连接本地模型服务（${config.openaiBase}）。请确认 LM Studio / llama.cpp 等服务已经启动。`, 'unreachable');
+    ? new LlmError(`无法连接本地模型服务 Ollama（${config.ollamaHost}）。请先打开 Ollama 应用，或在终端运行 ollama serve。`, 'unreachable', 'unreachable_ollama', { host: config.ollamaHost })
+    : new LlmError(`无法连接本地模型服务（${config.openaiBase}）。请确认 LM Studio / llama.cpp 等服务已经启动。`, 'unreachable', 'unreachable_openai', { host: config.openaiBase });
 }
 
 // 把“外部取消”和三种超时合成一个 AbortSignal，并记录是哪一种原因
@@ -72,9 +75,9 @@ function deadline(external, t) {
 
 function timeoutError(reason, t) {
   const s = (ms) => Math.round(ms / 1000);
-  if (reason === 'first') return new LlmError(`本地模型在 ${s(t.firstByteMs)} 秒内没有开始响应（可能正在加载模型或电脑负载过高），请稍后重试。`, 'timeout');
-  if (reason === 'idle') return new LlmError(`本地模型输出中途停顿超过 ${s(t.idleMs)} 秒，已中止。`, 'timeout');
-  return new LlmError(`本次请求超过 ${s(t.totalMs)} 秒仍未完成，已中止。可以换一个更快的模型，或调大 LLM_TIMEOUT。`, 'timeout');
+  if (reason === 'first') return new LlmError(`本地模型在 ${s(t.firstByteMs)} 秒内没有开始响应（可能正在加载模型或电脑负载过高），请稍后重试。`, 'timeout', 'timeout_first', { s: s(t.firstByteMs) });
+  if (reason === 'idle') return new LlmError(`本地模型输出中途停顿超过 ${s(t.idleMs)} 秒，已中止。`, 'timeout', 'timeout_idle', { s: s(t.idleMs) });
+  return new LlmError(`本次请求超过 ${s(t.totalMs)} 秒仍未完成，已中止。可以换一个更快的模型，或调大 LLM_TIMEOUT。`, 'timeout', 'timeout_total', { s: s(t.totalMs) });
 }
 
 async function post(url, body, signal) {
@@ -96,11 +99,11 @@ async function post(url, body, signal) {
     try { const j = JSON.parse(text); msg = j.error?.message || j.error || text; } catch { /* 原样使用 */ }
     msg = String(msg);
     if (res.status === 404 || /not found/i.test(msg)) {
-      throw new LlmError(`本地没有找到模型「${body.model}」。请先下载：ollama pull ${body.model}`, 'model_missing');
+      throw new LlmError(`本地没有找到模型「${body.model}」。请先下载：ollama pull ${body.model}`, 'model_missing', 'model_missing', { model: body.model });
     }
     if (/does not support thinking/i.test(msg)) throw new LlmError(msg, 'no_thinking');
-    if (/image|vision|multimodal/i.test(msg)) throw new LlmError(`模型「${body.model}」不支持识别图片，请换用支持视觉的模型（例如 qwen3.5:4b）。`, 'no_vision');
-    throw new LlmError(`本地模型返回错误（${res.status}）：${msg.slice(0, 300)}`);
+    if (/image|vision|multimodal/i.test(msg)) throw new LlmError(`模型「${body.model}」不支持识别图片，请换用支持视觉的模型（例如 qwen3.5:4b）。`, 'no_vision', 'no_vision', { model: body.model });
+    throw new LlmError(`本地模型返回错误（${res.status}）：${msg.slice(0, 300)}`, 'llm_error', 'llm_status', { status: res.status, msg: msg.slice(0, 300) });
   }
   return res;
 }
@@ -137,7 +140,7 @@ async function* ollamaChat({ model, messages, format, think, options, dl }) {
   for await (const line of lines(res, () => dl.alive())) {
     let d;
     try { d = JSON.parse(line); } catch { continue; }
-    if (d.error) throw new LlmError(`本地模型出错：${d.error}`);
+    if (d.error) throw new LlmError(`本地模型出错：${d.error}`, 'llm_error', 'llm_error', { msg: String(d.error) });
     if (d.message?.thinking) yield { type: 'thinking', text: d.message.thinking };
     if (d.message?.content) yield { type: 'content', text: d.message.content };
     if (d.done) {
@@ -243,7 +246,8 @@ export async function listModels() {
       data = { connected: true, models: (res.data || []).map((m) => ({ name: m.id, vision: true })) };
     }
   } catch {
-    data = { connected: false, models: [], error: unreachable().message };
+    const u = unreachable();
+    data = { connected: false, models: [], error: u.message, errorKey: u.key, errorParams: u.params };
   }
   cache = { at: Date.now(), data };
   return data;
