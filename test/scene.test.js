@@ -308,3 +308,43 @@ test('省略乘号时乘方只作用在最后一个因子上：ax^2 是 a·x²�
   // 参数没定义时仍然报整个名字（题目条件提取靠这个报错找出参数）
   assert.match(buildScene(['f(x) = ax^2'], {}).errors[0].message, /未定义的名称「ax」/);
 });
+
+test('平移函数图像：Translate(f, (a, b)) 就是 g(x) = f(x − a) + b；三种写法都认，定义域跟着平移', () => {
+  // 2026-12-01 练习时，模型写 g(x) = Translate(f, (1, 0))，引擎在算画面范围时抛错，整次分析失败
+  const g = (cmds) => {
+    const s = buildScene(cmds, {});
+    assert.deepEqual(s.errors.map((e) => e.message), [], cmds.join(' ｜ '));
+    return s.objects.find((o) => o.name === 'g');
+  };
+  for (const cmds of [
+    ['f(x) = x^2', 'g(x) = Translate(f, (2, 3))'],
+    ['f(x) = x^2', 'g(x) = Translate(f(x), (2, 3))'],
+    ['f(x) = x^2', 'g = Translate(f, (2, 3))'],
+    ['f(x) = x^2', 'g = Translation(f, Vector((2, 3)))'],
+  ]) {
+    const o = g(cmds);
+    assert.equal(o.kind, 'function', cmds.join(' ｜ '));
+    close(o.value.f(2), 3);
+    close(o.value.f(5), 12);
+  }
+  const d = g(['f(x) = Function(sqrt(x), 0, 4)', 'g = Translate(f, (1, -1))']).value;
+  close(d.a, 1); close(d.b, 5); close(d.f(5), 1);
+  // 平面参数曲线也能平移；点、圆照旧
+  const s = buildScene(['c = Curve(cos(t), sin(t), t, 0, 2pi)', 'e = Translate(c, (3, 0))', 'A = Translate((1, 2), (1, 1))'], {});
+  assert.deepEqual(s.errors, []);
+  close(s.values.e.fx(0), 4); close(s.values.e.fy(Math.PI / 2), 1);
+  close(s.values.A.x, 2); close(s.values.A.y, 3);
+});
+
+test('函数的式子到算画面范围时才出错：记成那一行的命令错误，不再整个抛出；之后重算也跳过它', () => {
+  let s;
+  assert.doesNotThrow(() => { s = buildScene(['f(x) = x^2', 'h(x) = Rotate(f, pi/6)', 'A = (1, 1)'], {}); });
+  assert.deepEqual(s.errors.map((e) => [e.line, e.message]), [[1, '该类型的图形暂不支持变换']]);
+  assert.equal(s.errors[0].ui[0], 'noTransform');
+  assert.equal(s.values.h, null);
+  s.recompute();
+  assert.equal(s.values.h, null);
+  // 别的对象照常
+  close(s.values.A.x, 1);
+  assert.ok(Number.isFinite(s.range.x0) && Number.isFinite(s.range.x1));
+});

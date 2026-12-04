@@ -3,6 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createApp } from '../src/app.js';
 import { LlmError } from '../src/llm.js';
+import { translateSystemFor, translateUserText } from '../src/prompts.js';
+import { translateSchema } from '../public/lib/translate.js';
 
 const fakeConfig = { provider: 'ollama', visionModel: 'fake-model', textModel: '', solveThink: false };
 
@@ -169,5 +171,43 @@ test('token 预算：微调模型分析/修正收紧到 1536，OCR 3584；未微
   await withServer({ chatStream: plainStream }, async (url) => {
     await events(await post(`${url}/api/analyze`, { text: '题' }));
     assert.equal(plain[0].options.num_predict, 4096, '没有 shuxing 名字的模型保持原上限');
+  });
+});
+
+test('翻译说明文字：参数校验；微调的作图模型改用原模型；提示词、输出格式、温度', async () => {
+  const seen = [];
+  async function* chatStream(params) {
+    seen.push(params);
+    yield { type: 'content', text: '{}' };
+    yield { type: 'done', stats: {} };
+  }
+  const payload = { title: '等腰三角形', knowns: ['甲', '乙'], labels: ['高 ⟦1⟧'] };
+  await withServer({ chatStream }, async (url) => {
+    for (const bad of [
+      { payload, lang: 'zh' }, // 中文界面不用翻
+      { payload, lang: 'fr' },
+      { payload: {}, lang: 'en' },
+      { payload: ['x'], lang: 'en' },
+      { payload: { commands: ['A = (0, 0)'] }, lang: 'en' }, // 只收说明字段和标签
+      { payload: { title: 5 }, lang: 'en' },
+      { payload: { knowns: [1] }, lang: 'en' },
+      { payload: { layout: 'x'.repeat(4001) }, lang: 'en' },
+      { payload: { labels: Array(41).fill('甲') }, lang: 'en' },
+    ]) {
+      const res = await post(`${url}/api/translate`, bad);
+      assert.equal(res.status, 400, JSON.stringify(bad).slice(0, 60));
+      assert.equal((await res.json()).key, 'bad_params');
+    }
+    assert.equal(seen.length, 0, '参数不对时不调用模型');
+    await events(await post(`${url}/api/translate`, { payload, lang: 'ja', model: 'shuxing-2b-v3' }));
+    await events(await post(`${url}/api/translate`, { payload, lang: 'en', model: 'qwen3.5:2b-q4_K_M' }));
+    const [ja, en] = seen;
+    assert.equal(ja.model, 'fake-model', '微调的作图模型只会写作图 JSON：翻译改用默认的原模型');
+    assert.equal(en.model, 'qwen3.5:2b-q4_K_M');
+    assert.equal(ja.messages[0].content, translateSystemFor('ja'));
+    assert.equal(en.messages[0].content, translateSystemFor('en'));
+    assert.equal(ja.messages[1].content, translateUserText(payload, 'ja'));
+    assert.deepEqual(ja.format, translateSchema(payload), '输出格式按送来的内容重新生成，数组个数和原文相同');
+    assert.deepEqual([ja.think, ja.options.temperature, ja.options.num_predict], [false, 0, 2048]);
   });
 });

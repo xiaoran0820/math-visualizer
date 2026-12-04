@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { runPipeline, parseAnalysis, better, PIPELINE_PRESETS, looksLooping, repeatingTail, countingLoop } from '../public/lib/pipeline.js';
+import { runPipeline, parseAnalysis, fixAnalysisText, better, PIPELINE_PRESETS, looksLooping, repeatingTail, countingLoop } from '../public/lib/pipeline.js';
+import { parsePartialJSON, PARTIAL } from '../public/lib/partial-json.js';
+import { collapseMathBackslashes } from '../public/lib/expr.js';
 
 const ISO = '如图，在△ABC 中，AB = AC = 5，BC = 6，D 为 BC 的中点，DE⊥AC 于点 E，求 DE 的长。';
 const GOOD = ['A = (0, 4)', 'B = (-3, 0)', 'C = (3, 0)', 'Polygon(A, B, C)', 'D = Midpoint(B, C)', 'E = Foot(D, Line(A, C))', 'Segment(D, E)'];
@@ -106,6 +108,39 @@ test('解析模型输出：截断的 JSON、被吃掉的反斜杠、行号', () 
   assert.equal(a.commands[0], 'A = (0, 0)');
   assert.equal(a.commands[1], 'B = (\\frac{1}{2}, 0)');
   assert.equal(parseAnalysis('{"title": "x"}'), null);
+});
+
+// 4B 的真实输出（2026-12-02 的小试验）：\triangle 被读成制表符；$DH \\perp AB$ 多写了一个反斜杠
+test('解析模型输出：说明文字里公式中多出的反斜杠改回一个；作图命令里的 \\\\ 是合法转义，不动', () => {
+  const raw = JSON.stringify({
+    title: '$\triangle ABD$', // \t 被读成制表符
+    layout: String.raw`作高 $DH \\perp AB$，$BD=\\sqrt{16+12}$；公式外的 \\perp 不管`,
+    knowns: [String.raw`$\\angle A = 60^\circ$`],
+    commands: [String.raw`Text("$\\perp$", (0, 0))`],
+  });
+  const a = parseAnalysis(raw);
+  assert.equal(a.title, String.raw`$\triangle ABD$`);
+  assert.equal(a.layout, String.raw`作高 $DH \perp AB$，$BD=\sqrt{16+12}$；公式外的 \\perp 不管`);
+  assert.deepEqual(a.knowns, [String.raw`$\angle A = 60^\circ$`]);
+  assert.deepEqual(a.commands, [String.raw`Text("$\\perp$", (0, 0))`], '命令原样');
+});
+
+test('fixAnalysisText：模型还在输出时的预览也按同样的规则修说明文字，保留“还没写完”的标记，命令不动', () => {
+  const a = parsePartialJSON('{"title": "$\\triangle$", "knowns": ["$\\\\\\\\perp$", "写到一半');
+  assert.equal(a.knowns[PARTIAL], true);
+  const f = fixAnalysisText({ ...a, commands: ['A = (0, 0)'] });
+  assert.equal(f.title, String.raw`$\triangle$`);
+  assert.deepEqual([...f.knowns], [String.raw`$\perp$`, '写到一半']);
+  assert.equal(f.knowns[PARTIAL], true, '预览要知道最后一条还没写完');
+  assert.deepEqual(f.commands, ['A = (0, 0)']);
+  assert.equal(fixAnalysisText(null), null);
+});
+
+test('collapseMathBackslashes：只改公式里的“\\\\+字母”；表格换行（\\\\ 后面跟空格）和公式外的不动', () => {
+  assert.equal(collapseMathBackslashes(String.raw`$\\sin x$ 和 \\sin`), String.raw`$\sin x$ 和 \\sin`);
+  assert.equal(collapseMathBackslashes(String.raw`$\begin{matrix} a \\ b \end{matrix}$`), String.raw`$\begin{matrix} a \\ b \end{matrix}$`);
+  assert.equal(collapseMathBackslashes(String.raw`$$\\frac{1}{2}$$`), String.raw`$$\frac{1}{2}$$`);
+  assert.equal(collapseMathBackslashes(5), 5);
 });
 
 test('比较两版：先看能否画图，再看满足的条件，最后看错误', () => {

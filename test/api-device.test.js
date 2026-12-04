@@ -2,6 +2,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createDeviceApi } from '../public/lib/api-device.js';
+import { translateSystemFor, translateUserText } from '../public/lib/prompts.js';
+import { translateSchema } from '../public/lib/translate.js';
+import { schemaToGbnf } from '../public/lib/gbnf.js';
 
 function fakePlugin({ tokens = ['{"a"', ':1}'], fail = null, slow = 0 } = {}) {
   const listeners = new Set();
@@ -105,4 +108,23 @@ test('模型文件夹里有识别用的 LoRA（adapter-ocr.gguf）时：识别�
   assert.match(ocr.messages[0].content, /数学题目识别助手/);
   assert.equal(analyze.lora, true);
   assert.ok(!solve.lora);
+});
+
+test('翻译说明文字：用原模型（模型文件夹里有作图的 LoRA 也不启用），输出格式转成语法，数组个数和原文相同', async () => {
+  const plugin = fakePlugin();
+  plugin.status = async () => ({ ready: true, model: 'qwen3.5-2b-q4_K_M', models: ['qwen3.5-2b-q4_K_M'], tuned: true, ocrTuned: true });
+  const api = createDeviceApi({ plugin, model: 'qwen3.5:2b-q4_K_M' });
+  const payload = { title: '等腰三角形', knowns: ['甲', '乙'], labels: ['高 ⟦1⟧'] };
+  const evs = [];
+  await api.translate({ payload, lang: 'en' }, undefined, (e) => evs.push(e));
+  assert.deepEqual(evs.map((e) => e.t), ['start', 'delta', 'delta', 'done']);
+  const [call] = plugin.calls;
+  assert.ok(!call.lora, '翻译不加作图的 LoRA');
+  assert.equal(call.model, 'qwen3.5:2b-q4_K_M');
+  assert.equal(call.messages[0].content, translateSystemFor('en'));
+  assert.equal(call.messages[1].content, translateUserText(payload, 'en'));
+  assert.deepEqual(call.schema, translateSchema(payload));
+  assert.equal(call.grammar, schemaToGbnf(translateSchema(payload)));
+  assert.match(call.grammar, /\{1,1\}/, 'knowns 正好两个');
+  assert.deepEqual([call.maxTokens, call.temperature], [2048, 0]);
 });
