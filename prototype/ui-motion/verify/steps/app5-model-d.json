@@ -1,0 +1,112 @@
+{
+ "root": "../../../..",
+ "size": [
+  1280,
+  860
+ ],
+ "visible": true,
+ "steps": [
+  {
+   "load": "http://127.0.0.1:3013/"
+  },
+  {
+   "wait": 1.2
+  },
+  {
+   "js": "localStorage.setItem('mv.lang', 'zh'); localStorage.setItem('mv.mode', 'photo'); 'zh'"
+  },
+  {
+   "load": "http://127.0.0.1:3013/"
+  },
+  {
+   "wait": 1.5
+  },
+  {
+   "js": "(() => { window.__errs = []; window.__warns = [];\n  addEventListener('error', (e) => window.__errs.push(e.message));\n  addEventListener('unhandledrejection', (e) => window.__errs.push(String(e.reason)));\n  const w = console.warn; console.warn = (...a) => { window.__warns.push(a.map(String).join(' ')); w.apply(console, a); };\n  return '记页面上的脚本错误和警告'; })()"
+  },
+  {
+   "js": "(() => { window.__mods = null;\n  Promise.all(['/lib/scene.js', '/lib/render2d.js', '/motion/element-map.js', '/motion/refs.js', '/examples.js', '/motion/tokens.js'].map((u) => import(u)))\n    .then(([s, r, e, f, x, k]) => { window.__mods = { buildScene: s.buildScene, render2d: r.render2d, withElementMap: e.withElementMap, refs: f, examplesFor: x.examplesFor, readMotion: k.readMotion }; },\n          (err) => { window.__mods = { err: String(err) }; });\n  return '载入核对要用的模块'; })()"
+  },
+  {
+   "js": "(() => {\n  document.querySelector('.seg-btn[data-mode=\"text\"]').click();\n  const ta = document.getElementById('textInput');\n  ta.value = '在等腰三角形 ABC 中，AB=AC=5，BC=6，D 为 BC 中点，DE⊥AC 于 E，求 DE。';\n  ta.dispatchEvent(new Event('input', { bubbles: true }));\n  setTimeout(() => document.getElementById('runBtn').click(), 300);\n  return '0.3 s 后点「识别并可视化」（输入题目，假模型）';\n})()"
+  },
+  {
+   "wait": 10.0
+  },
+  {
+   "js": "(() => {\n  const b = document.getElementById('solveBtn');\n  const steps = [...document.querySelectorAll('#solveSteps [data-step]')];\n  const pb = Object.values(JXG.boards).find((x) => document.getElementById('pinFigure')?.contains(x.containerObj));\n  return JSON.stringify({ btn: b.textContent, disabled: b.disabled, layout: !!document.querySelector('#solution .solve-layout'), steps: steps.length,\n    active: steps.findIndex((e) => e.classList.contains('is-active')), note: document.querySelector('#solution .solve-note')?.dataset.i18n || null,\n    noteText: document.querySelector('#solution .solve-note')?.textContent || null, label: document.querySelector('#pinRefs .pin-label')?.textContent || null,\n    chips: [...document.querySelectorAll('#pinRefs .pin-chip')].map((x) => x.textContent), pinBoard: pb ? pb.id : null, pinPoints: pb ? pb.objectsList.filter((e) => e.elType === 'point' && e.visPropCalc.visible).length : null,\n    firstStep: steps[0]?.textContent.slice(0, 30) || null, errs: window.__errs, warns: window.__warns });\n})()"
+  },
+  {
+   "js": "(() => { const b = document.getElementById('solveBtn'); const t = b.textContent; b.click(); return '点「' + t + '」'; })()"
+  },
+  {
+   "wait": 0.5
+  },
+  {
+   "js": "(() => JSON.stringify({ midway: !!document.querySelector('#solution .solve-layout'), text: document.getElementById('solution').textContent.slice(0, 40) }))()"
+  },
+  {
+   "wait": 3.0
+  },
+  {
+   "js": "(() => {\n  const b = document.getElementById('solveBtn');\n  const steps = [...document.querySelectorAll('#solveSteps [data-step]')];\n  const pb = Object.values(JXG.boards).find((x) => document.getElementById('pinFigure')?.contains(x.containerObj));\n  return JSON.stringify({ btn: b.textContent, disabled: b.disabled, layout: !!document.querySelector('#solution .solve-layout'), steps: steps.length,\n    active: steps.findIndex((e) => e.classList.contains('is-active')), note: document.querySelector('#solution .solve-note')?.dataset.i18n || null,\n    noteText: document.querySelector('#solution .solve-note')?.textContent || null, label: document.querySelector('#pinRefs .pin-label')?.textContent || null,\n    chips: [...document.querySelectorAll('#pinRefs .pin-chip')].map((x) => x.textContent), pinBoard: pb ? pb.id : null, pinPoints: pb ? pb.objectsList.filter((e) => e.elType === 'point' && e.visPropCalc.visible).length : null,\n    firstStep: steps[0]?.textContent.slice(0, 30) || null, errs: window.__errs, warns: window.__warns });\n})()"
+  },
+  {
+   "js": "(() => {\n  const M = window.__mods; if (!M || M.err) return '模块没载入：' + (M && M.err);\n  const SRC = (() => ({ name: 'model', md: \"**思路**：三线合一 + 面积法。\\n\\n1. $AD\\\\perp BC$，$AD=4$；\\n2. $DE=\\\\dfrac{AD\\\\cdot DC}{AC}=\\\\dfrac{12}{5}$。\\n\\n**答案**：$DE=\\\\dfrac{12}{5}$（模拟）\", commands: document.getElementById('cmdText').value.split('\\n').map((s) => s.trim()).filter(Boolean) }))();\n  const md = SRC.md, commands = SRC.commands;\n  const els = [...document.querySelectorAll('#solveSteps [data-step]')].sort((a, b) => a.dataset.step - b.dataset.step);\n  const blocks = M.refs.splitBlocks(md);\n  const bad = [];\n  if (els.length !== blocks.length) bad.push(`段数：页面 ${els.length}，splitBlocks ${blocks.length}`);\n  const scene = M.buildScene(commands, {});\n  const idx = M.refs.indexScene(scene);\n  const pinBox = document.getElementById('pinFigure');\n  const is3d = scene.mode === '3d';\n  const dim = M.readMotion().dim;\n  const accent = getComputedStyle(document.documentElement).getPropertyValue('--fig-accent').trim().toLowerCase();\n  let pb = null, nameOf = null;\n  if (!is3d) {\n    pb = Object.values(JXG.boards).find((b) => pinBox.contains(b.containerObj));\n    if (!pb) return '旁边的图里没有画板';\n    const host = document.createElement('div');\n    host.style.cssText = `position:fixed;left:-4000px;top:0;width:${pinBox.offsetWidth}px;height:${pinBox.offsetHeight}px`;\n    document.body.appendChild(host);\n    const sc2 = M.buildScene(commands, {}), map = new Map();\n    const view = M.withElementMap(map, sc2, () => M.render2d(host, sc2, {}));\n    const tb = view.board;\n    nameOf = new Map();\n    for (const [name, list] of map) for (const el of list) nameOf.set(el.id.slice(tb.id.length), name);\n    view.destroy(); host.remove();\n  }\n  const own = (a) => !(window.CSSAnimation && a instanceof CSSAnimation) && !(window.CSSTransition && a instanceof CSSTransition);\n  const target = (n) => { const as = n.getAnimations().filter(own); if (!as.length) return 1; const kf = as[as.length - 1].effect.getKeyframes(); return Number(kf[kf.length - 1].opacity); };\n  const accentCount = () => { const svg = pinBox.querySelector('svg'); if (!svg) return -1; return [...svg.querySelectorAll('*')].filter((n) => [n.getAttribute('stroke'), n.getAttribute('fill'), n.style.stroke, n.style.fill].some((c) => (c || '').toLowerCase() === accent)).length; };\n  const rows = [];\n  els.forEach((el, i) => {\n    el.click();\n    const r = M.refs.refsOfStep(blocks[i], idx);\n    const empty = M.refs.isEmptyRefs(r) && !r.params.size;\n    const act = els.findIndex((e) => e.classList.contains('is-active'));\n    const cur = els.filter((e) => e.getAttribute('aria-current') === 'step');\n    if (act !== i || cur.length !== 1 || cur[0] !== el) bad.push(`第 ${i} 段：当前段 ${act}，aria-current ${cur.length} 个`);\n    const rail = document.querySelector('#solveSteps .step-rail');\n    const tf = `translateY(${el.offsetTop}px) scaleY(${el.offsetHeight / 100})`;\n    if (rail.style.transform !== tf || rail.style.opacity !== '1') bad.push(`第 ${i} 段：指示条 ${rail.style.transform} / ${rail.style.opacity}，应为 ${tf}`);\n    const label = document.querySelector('#pinRefs .pin-label');\n    const wantLabel = empty ? 'solve.nothingInStep' : 'solve.thisStep';\n    if (!label || label.dataset.i18n !== wantLabel) bad.push(`第 ${i} 段：说明是 ${label && label.dataset.i18n}，应为 ${wantLabel}`);\n    const chips = [...document.querySelectorAll('#pinRefs .pin-chip')].map((b) => b.textContent);\n    const wantChips = r.chips.map((c) => c.text);\n    if (JSON.stringify(chips) !== JSON.stringify(wantChips)) bad.push(`第 ${i} 段：小标签 ${chips.join('、')}，应为 ${wantChips.join('、')}`);\n    const row = { i, chips: chips.length, empty };\n    if (!is3d) {\n      let on = 0, off = 0;\n      const allOn = M.refs.isEmptyRefs(r);\n      for (const e2 of pb.objectsList) {\n        const name = nameOf.get(e2.id.slice(pb.id.length));\n        if (name == null) continue;\n        const want = allOn ? 1 : (r.names.has(name) ? 1 : dim);\n        for (const n of [e2.rendNode, e2.label && e2.label.rendNode].filter(Boolean)) {\n          const got = target(n);\n          if (Math.abs(got - want) > 0.01) bad.push(`第 ${i} 段：${name}（${e2.elType}）透明度目标 ${got}，应为 ${want}`);\n          else if (want === 1) on++; else off++;\n        }\n      }\n      const ov = pinBox.querySelector('.fig-overlay');\n      const live = ov ? [...ov.children].filter((c) => !c.getAnimations().some(own)) : [];\n      const cnt = { line: 0, polygon: 0, path: 0, circle: 0 };\n      for (const c of live) cnt[c.tagName.toLowerCase()]++;\n      const wantOv = { line: r.segs.length, polygon: r.tris.length, path: r.angles.length, circle: r.rings.length };\n      if (JSON.stringify(cnt) !== JSON.stringify(wantOv)) bad.push(`第 ${i} 段：描线 ${JSON.stringify(cnt)}，应为 ${JSON.stringify(wantOv)}`);\n      for (const c of live) if (c.style.display === 'none' || /NaN|undefined/.test(c.outerHTML)) bad.push(`第 ${i} 段：描线没放好 ${c.outerHTML.slice(0, 80)}`);\n      Object.assign(row, { on, off, ov: live.length });\n    }\n    // 立体图的重画排在下一帧（render3d 的 update），强调色要等一帧再数：见 HL3D\n    rows.push(row);\n  });\n  return JSON.stringify({ src: SRC.name, is3d, steps: els.length, bad, rows, errs: window.__errs, warns: window.__warns });\n})()"
+  },
+  {
+   "js": "(() => {\n  const els = [...document.querySelectorAll('#solveSteps [data-step]')];\n  const el = els[2 < 0 ? els.length + 2 : 2];\n  const pin = document.querySelector('#solution .solve-layout:not(.no-pin) .solve-pin');\n  const narrow = matchMedia('(max-width: 900px)').matches;\n  const line = narrow && pin ? (parseFloat(getComputedStyle(pin).top) || 56) + pin.offsetHeight + 24 : innerHeight * 0.4;\n  const y = scrollY + el.getBoundingClientRect().top - line + 2;\n  scrollTo(0, y);\n  return '滚到第 ' + el.dataset.step + ' 段：要滚到 ' + Math.round(y) + '，实际 ' + Math.round(scrollY) + '（最多 ' + (document.documentElement.scrollHeight - innerHeight) + '）';\n})()"
+  },
+  {
+   "wait": 0.7
+  },
+  {
+   "js": "(() => {\n  const els = [...document.querySelectorAll('#solveSteps [data-step]')];\n  const pin = document.querySelector('#solution .solve-layout:not(.no-pin) .solve-pin');\n  const narrow = matchMedia('(max-width: 900px)').matches;\n  const line = narrow && pin ? pin.getBoundingClientRect().bottom + 24 : innerHeight * 0.4;\n  let want = -1; els.forEach((e, i) => { if (e.getBoundingClientRect().top <= line) want = i; });\n  const act = els.findIndex((e) => e.classList.contains('is-active'));\n  const cur = els.findIndex((e) => e.getAttribute('aria-current') === 'step');\n  const rail = document.querySelector('#solveSteps .step-rail');\n  const a = document.activeElement;\n  const ops = els.map((e) => +Number(getComputedStyle(e).opacity).toFixed(2));\n  return JSON.stringify({ byLine: want, active: act, ariaCurrent: cur, ops, opsOk: ops.every((o, i) => o === (i === act ? 1 : 0.62)), focus: a && a.dataset ? a.dataset.step ?? a.tagName : null, line: Math.round(line),\n    tops: els.map((e) => Math.round(e.getBoundingClientRect().top)), pin: pin ? [Math.round(pin.getBoundingClientRect().top), Math.round(pin.getBoundingClientRect().bottom)] : null,\n    scrollY: Math.round(scrollY), maxScroll: document.documentElement.scrollHeight - innerHeight, rail: [rail.style.transform, getComputedStyle(rail).opacity],\n    label: document.querySelector('#pinRefs .pin-label')?.textContent || '', chips: [...document.querySelectorAll('#pinRefs .pin-chip')].map((b) => b.textContent) });\n})()"
+  },
+  {
+   "snap": "model-solved"
+  },
+  {
+   "js": "(() => { const ta = document.getElementById('cmdText'); window.__pb0 = Object.values(JXG.boards).find((x) => document.getElementById('pinFigure').contains(x.containerObj))?.id; ta.value = ta.value.split('\\n').filter((l) => !/^Text\\(/.test(l.trim())).join('\\n'); document.getElementById('applyCmdBtn').click(); return '改命令（去掉 Text）并应用，原来的画板 ' + window.__pb0; })()"
+  },
+  {
+   "wait": 1.2
+  },
+  {
+   "js": "(() => {\n  const b = document.getElementById('solveBtn');\n  const steps = [...document.querySelectorAll('#solveSteps [data-step]')];\n  const pb = Object.values(JXG.boards).find((x) => document.getElementById('pinFigure')?.contains(x.containerObj));\n  return JSON.stringify({ btn: b.textContent, disabled: b.disabled, layout: !!document.querySelector('#solution .solve-layout'), steps: steps.length,\n    active: steps.findIndex((e) => e.classList.contains('is-active')), note: document.querySelector('#solution .solve-note')?.dataset.i18n || null,\n    noteText: document.querySelector('#solution .solve-note')?.textContent || null, label: document.querySelector('#pinRefs .pin-label')?.textContent || null,\n    chips: [...document.querySelectorAll('#pinRefs .pin-chip')].map((x) => x.textContent), pinBoard: pb ? pb.id : null, pinPoints: pb ? pb.objectsList.filter((e) => e.elType === 'point' && e.visPropCalc.visible).length : null,\n    firstStep: steps[0]?.textContent.slice(0, 30) || null, errs: window.__errs, warns: window.__warns });\n})()"
+  },
+  {
+   "js": "(() => {\n  const els = [...document.querySelectorAll('#solveSteps [data-step]')];\n  const pin = document.querySelector('#solution .solve-layout:not(.no-pin) .solve-pin');\n  const narrow = matchMedia('(max-width: 900px)').matches;\n  const line = narrow && pin ? pin.getBoundingClientRect().bottom + 24 : innerHeight * 0.4;\n  let want = -1; els.forEach((e, i) => { if (e.getBoundingClientRect().top <= line) want = i; });\n  const act = els.findIndex((e) => e.classList.contains('is-active'));\n  const cur = els.findIndex((e) => e.getAttribute('aria-current') === 'step');\n  const rail = document.querySelector('#solveSteps .step-rail');\n  const a = document.activeElement;\n  const ops = els.map((e) => +Number(getComputedStyle(e).opacity).toFixed(2));\n  return JSON.stringify({ byLine: want, active: act, ariaCurrent: cur, ops, opsOk: ops.every((o, i) => o === (i === act ? 1 : 0.62)), focus: a && a.dataset ? a.dataset.step ?? a.tagName : null, line: Math.round(line),\n    tops: els.map((e) => Math.round(e.getBoundingClientRect().top)), pin: pin ? [Math.round(pin.getBoundingClientRect().top), Math.round(pin.getBoundingClientRect().bottom)] : null,\n    scrollY: Math.round(scrollY), maxScroll: document.documentElement.scrollHeight - innerHeight, rail: [rail.style.transform, getComputedStyle(rail).opacity],\n    label: document.querySelector('#pinRefs .pin-label')?.textContent || '', chips: [...document.querySelectorAll('#pinRefs .pin-chip')].map((b) => b.textContent) });\n})()"
+  },
+  {
+   "js": "(() => { const b = document.getElementById('solveBtn'); const t = b.textContent; b.click(); return '点「' + t + '」'; })()"
+  },
+  {
+   "wait": 0.45
+  },
+  {
+   "js": "(() => { const b = document.getElementById('solveBtn'); const t = b.textContent; b.click(); return '写到一半点「' + t + '」'; })()"
+  },
+  {
+   "wait": 0.8
+  },
+  {
+   "js": "(() => {\n  const b = document.getElementById('solveBtn');\n  const steps = [...document.querySelectorAll('#solveSteps [data-step]')];\n  const pb = Object.values(JXG.boards).find((x) => document.getElementById('pinFigure')?.contains(x.containerObj));\n  return JSON.stringify({ btn: b.textContent, disabled: b.disabled, layout: !!document.querySelector('#solution .solve-layout'), steps: steps.length,\n    active: steps.findIndex((e) => e.classList.contains('is-active')), note: document.querySelector('#solution .solve-note')?.dataset.i18n || null,\n    noteText: document.querySelector('#solution .solve-note')?.textContent || null, label: document.querySelector('#pinRefs .pin-label')?.textContent || null,\n    chips: [...document.querySelectorAll('#pinRefs .pin-chip')].map((x) => x.textContent), pinBoard: pb ? pb.id : null, pinPoints: pb ? pb.objectsList.filter((e) => e.elType === 'point' && e.visPropCalc.visible).length : null,\n    firstStep: steps[0]?.textContent.slice(0, 30) || null, errs: window.__errs, warns: window.__warns });\n})()"
+  },
+  {
+   "snap": "model-stopped"
+  },
+  {
+   "js": "(() => { document.getElementById('settingsBtn').click(); const s = document.getElementById('langSelect'); s.value = 'en'; document.getElementById('settingsForm').requestSubmit(); return '设置里换成英文'; })()"
+  },
+  {
+   "wait": 2.5
+  },
+  {
+   "js": "(() => {\n  const b = document.getElementById('solveBtn');\n  const steps = [...document.querySelectorAll('#solveSteps [data-step]')];\n  const pb = Object.values(JXG.boards).find((x) => document.getElementById('pinFigure')?.contains(x.containerObj));\n  return JSON.stringify({ btn: b.textContent, disabled: b.disabled, layout: !!document.querySelector('#solution .solve-layout'), steps: steps.length,\n    active: steps.findIndex((e) => e.classList.contains('is-active')), note: document.querySelector('#solution .solve-note')?.dataset.i18n || null,\n    noteText: document.querySelector('#solution .solve-note')?.textContent || null, label: document.querySelector('#pinRefs .pin-label')?.textContent || null,\n    chips: [...document.querySelectorAll('#pinRefs .pin-chip')].map((x) => x.textContent), pinBoard: pb ? pb.id : null, pinPoints: pb ? pb.objectsList.filter((e) => e.elType === 'point' && e.visPropCalc.visible).length : null,\n    firstStep: steps[0]?.textContent.slice(0, 30) || null, errs: window.__errs, warns: window.__warns });\n})()"
+  },
+  {
+   "snap": "model-en"
+  }
+ ]
+}

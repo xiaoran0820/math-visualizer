@@ -1,0 +1,136 @@
+{
+ "root": "../../../..",
+ "size": [
+  1280,
+  860
+ ],
+ "visible": true,
+ "steps": [
+  {
+   "load": "http://127.0.0.1:3013/"
+  },
+  {
+   "wait": 1.2
+  },
+  {
+   "js": "localStorage.setItem('mv.lang', 'zh'); localStorage.setItem('mv.mode', 'photo'); 'zh'"
+  },
+  {
+   "load": "http://127.0.0.1:3013/"
+  },
+  {
+   "wait": 1.5
+  },
+  {
+   "js": "(() => { window.__errs = []; window.__warns = [];\n  addEventListener('error', (e) => window.__errs.push(e.message));\n  addEventListener('unhandledrejection', (e) => window.__errs.push(String(e.reason)));\n  const w = console.warn; console.warn = (...a) => { window.__warns.push(a.map(String).join(' ')); w.apply(console, a); };\n  return '记页面上的脚本错误和警告'; })()"
+  },
+  {
+   "js": "document.querySelector('#exampleList .chip[data-id=\"quadratic\"]').click(); '点「quadratic」'"
+  },
+  {
+   "wait": 1.6
+  },
+  {
+   "js": "(() => { const b = document.getElementById('solveBtn'); const t = b.textContent; b.click(); return '点「' + t + '」'; })()"
+  },
+  {
+   "wait": 0.7
+  },
+  {
+   "js": "(() => {\n  const d = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');\n  window.__pv = {};\n  for (const input of document.querySelectorAll('#sliders input[type=range]')) {\n    const name = input.id.replace(/^sl-/, ''); const log = window.__pv[name] = [];\n    Object.defineProperty(input, 'value', { configurable: true, get() { return d.get.call(this); }, set(v) { log.push([performance.now(), Number(v)]); d.set.call(this, v); } });\n  }\n  return '记滑块的值：' + Object.keys(window.__pv).join(',');\n})()"
+  },
+  {
+   "js": "(() => { (window.__ct = window.__ct || {})['p1'] = performance.now(); document.querySelector('#solveSteps [data-step=\"1\"]').click(); return '点第 1 段'; })()"
+  },
+  {
+   "wait": 1.0
+  },
+  {
+   "js": "(() => {\n  const log = window.__pv['a'], t0 = window.__ct['p1'];\n  const prev = log.filter(([t]) => t < t0).pop(), frm = prev ? prev[1] : 1; // 点之前最后写进去的值（没有就是题目给的初值）\n  const seg = log.filter(([t]) => t >= t0 && (!null || t < window.__ct[null]));\n  const dist = Math.abs(-0.5 - frm);\n  const over = seg.filter(([, v]) => (-0.5 - frm) * (v - -0.5) > 1e-9).length;\n  const within = seg.find(([, v]) => Math.abs(v - -0.5) <= 0.02 * dist);\n  const steps = seg.slice(1).map(([, v], i) => Math.abs(v - seg[i][1]));\n  const out = { name: 'a', from: +frm.toFixed(3), to: -0.5, frames: seg.length, overshoot: over, within2pctMs: within ? Math.round(within[0] - t0) : null,\n    lastMs: seg.length ? Math.round(seg[seg.length - 1][0] - t0) : null, last: seg.length ? seg[seg.length - 1][1] : null, maxStep: steps.length ? +Math.max(...steps).toFixed(3) : 0,\n    sample: seg.filter((_, i) => i % 3 === 0).map(([t, v]) => [Math.round(t - t0), +v.toFixed(3)]) };\n  if (null) {\n    const t1 = window.__ct[null];\n    const before = log.filter(([t]) => t < t1).pop(), after = log.filter(([t]) => t >= t1).slice(0, 3);\n    const rest = log.filter(([t]) => t >= t1);\n    out.retarget = { atMs: Math.round(t1 - t0), before: before && +before[1].toFixed(3), firstAfter: after.map(([t, v]) => [Math.round(t - t1), +v.toFixed(3)]), to2: None,\n      overshoot2: rest.filter(([, v]) => v > None + 1e-9).length, last2: rest.length ? rest[rest.length - 1][1] : null, last2Ms: rest.length ? Math.round(rest[rest.length - 1][0] - t1) : null };\n  }\n  out.output = document.querySelector('#sl-a').closest('.slider-row').querySelector('output').textContent;\n  out.slider = document.querySelector('#sl-a').value;\n  return JSON.stringify(out);\n})()"
+  },
+  {
+   "js": "(() => { (window.__ct = window.__ct || {})['p2'] = performance.now(); document.querySelector('#solveSteps [data-step=\"2\"]').click(); return '点第 2 段'; })()"
+  },
+  {
+   "wait": 0.15
+  },
+  {
+   "js": "(() => { (window.__ct = window.__ct || {})['p3'] = performance.now(); document.querySelector('#solveSteps [data-step=\"3\"]').click(); return '点第 3 段'; })()"
+  },
+  {
+   "wait": 1.0
+  },
+  {
+   "js": "(() => {\n  const log = window.__pv['a'], t0 = window.__ct['p2'];\n  const prev = log.filter(([t]) => t < t0).pop(), frm = prev ? prev[1] : -0.5; // 点之前最后写进去的值（没有就是题目给的初值）\n  const seg = log.filter(([t]) => t >= t0 && (!\"p3\" || t < window.__ct[\"p3\"]));\n  const dist = Math.abs(1 - frm);\n  const over = seg.filter(([, v]) => (1 - frm) * (v - 1) > 1e-9).length;\n  const within = seg.find(([, v]) => Math.abs(v - 1) <= 0.02 * dist);\n  const steps = seg.slice(1).map(([, v], i) => Math.abs(v - seg[i][1]));\n  const out = { name: 'a', from: +frm.toFixed(3), to: 1, frames: seg.length, overshoot: over, within2pctMs: within ? Math.round(within[0] - t0) : null,\n    lastMs: seg.length ? Math.round(seg[seg.length - 1][0] - t0) : null, last: seg.length ? seg[seg.length - 1][1] : null, maxStep: steps.length ? +Math.max(...steps).toFixed(3) : 0,\n    sample: seg.filter((_, i) => i % 3 === 0).map(([t, v]) => [Math.round(t - t0), +v.toFixed(3)]) };\n  if (\"p3\") {\n    const t1 = window.__ct[\"p3\"];\n    const before = log.filter(([t]) => t < t1).pop(), after = log.filter(([t]) => t >= t1).slice(0, 3);\n    const rest = log.filter(([t]) => t >= t1);\n    out.retarget = { atMs: Math.round(t1 - t0), before: before && +before[1].toFixed(3), firstAfter: after.map(([t, v]) => [Math.round(t - t1), +v.toFixed(3)]), to2: 2.5,\n      overshoot2: rest.filter(([, v]) => v > 2.5 + 1e-9).length, last2: rest.length ? rest[rest.length - 1][1] : null, last2Ms: rest.length ? Math.round(rest[rest.length - 1][0] - t1) : null };\n  }\n  out.output = document.querySelector('#sl-a').closest('.slider-row').querySelector('output').textContent;\n  out.slider = document.querySelector('#sl-a').value;\n  return JSON.stringify(out);\n})()"
+  },
+  {
+   "snap": "params-quadratic-3"
+  },
+  {
+   "js": "(() => { (window.__ct = window.__ct || {})['p4'] = performance.now(); document.querySelector('#solveSteps [data-step=\"1\"]').click(); return '点第 1 段'; })()"
+  },
+  {
+   "wait": 0.12
+  },
+  {
+   "js": "(() => { const i = document.getElementById('sl-a'); i.value = 3; i.dispatchEvent(new Event('input', { bubbles: true })); window.__ct.drag = performance.now(); return '弹簧走到一半时把滑块拖到 3'; })()"
+  },
+  {
+   "wait": 0.6
+  },
+  {
+   "js": "(() => { const log = window.__pv.a.filter(([t]) => t > window.__ct.drag); return '拖完以后滑块又被写了 ' + log.length + ' 次，现在 ' + document.getElementById('sl-a').value + '，显示 ' + document.querySelector('#sl-a').closest('.slider-row').querySelector('output').textContent; })()"
+  },
+  {
+   "js": "(() => { const b = document.querySelector('#sl-a').closest('.slider-row').querySelector('.play'); b.click(); return '点播放：按钮 ' + (b.innerHTML.includes('M4 2.5h3') ? '暂停图标' : '播放图标'); })()"
+  },
+  {
+   "wait": 0.5
+  },
+  {
+   "js": "(() => { (window.__ct = window.__ct || {})['p5'] = performance.now(); document.querySelector('#solveSteps [data-step=\"2\"]').click(); return '点第 2 段'; })()"
+  },
+  {
+   "wait": 0.9
+  },
+  {
+   "js": "(() => { const b = document.querySelector('#sl-a').closest('.slider-row').querySelector('.play'); return '点第 2 段以后：按钮 ' + (b.innerHTML.includes('M4 2.5h3') ? '暂停图标（没停）' : '播放图标（停了）') + '，a = ' + document.getElementById('sl-a').value; })()"
+  },
+  {
+   "js": "document.querySelector('#exampleList .chip[data-id=\"moving-point\"]').click(); '点「moving-point」'"
+  },
+  {
+   "wait": 1.6
+  },
+  {
+   "js": "(() => { const b = document.getElementById('solveBtn'); const t = b.textContent; b.click(); return '点「' + t + '」'; })()"
+  },
+  {
+   "wait": 0.7
+  },
+  {
+   "js": "(() => {\n  const d = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');\n  window.__pv = {};\n  for (const input of document.querySelectorAll('#sliders input[type=range]')) {\n    const name = input.id.replace(/^sl-/, ''); const log = window.__pv[name] = [];\n    Object.defineProperty(input, 'value', { configurable: true, get() { return d.get.call(this); }, set(v) { log.push([performance.now(), Number(v)]); d.set.call(this, v); } });\n  }\n  return '记滑块的值：' + Object.keys(window.__pv).join(',');\n})()"
+  },
+  {
+   "js": "(() => {\n  const els = [...document.querySelectorAll('#solveSteps [data-step]')];\n  const el = els[1 < 0 ? els.length + 1 : 1];\n  const pin = document.querySelector('#solution .solve-layout:not(.no-pin) .solve-pin');\n  const narrow = matchMedia('(max-width: 900px)').matches;\n  const line = narrow && pin ? (parseFloat(getComputedStyle(pin).top) || 56) + pin.offsetHeight + 24 : innerHeight * 0.4;\n  const y = scrollY + el.getBoundingClientRect().top - line + 2;\n  scrollTo(0, y);\n  return '滚到第 ' + el.dataset.step + ' 段：要滚到 ' + Math.round(y) + '，实际 ' + Math.round(scrollY) + '（最多 ' + (document.documentElement.scrollHeight - innerHeight) + '）';\n})()"
+  },
+  {
+   "wait": 0.9
+  },
+  {
+   "js": "(() => {\n  const els = [...document.querySelectorAll('#solveSteps [data-step]')];\n  const pin = document.querySelector('#solution .solve-layout:not(.no-pin) .solve-pin');\n  const narrow = matchMedia('(max-width: 900px)').matches;\n  const line = narrow && pin ? pin.getBoundingClientRect().bottom + 24 : innerHeight * 0.4;\n  let want = -1; els.forEach((e, i) => { if (e.getBoundingClientRect().top <= line) want = i; });\n  const act = els.findIndex((e) => e.classList.contains('is-active'));\n  const cur = els.findIndex((e) => e.getAttribute('aria-current') === 'step');\n  const rail = document.querySelector('#solveSteps .step-rail');\n  const a = document.activeElement;\n  const ops = els.map((e) => +Number(getComputedStyle(e).opacity).toFixed(2));\n  return JSON.stringify({ byLine: want, active: act, ariaCurrent: cur, ops, opsOk: ops.every((o, i) => o === (i === act ? 1 : 0.62)), focus: a && a.dataset ? a.dataset.step ?? a.tagName : null, line: Math.round(line),\n    tops: els.map((e) => Math.round(e.getBoundingClientRect().top)), pin: pin ? [Math.round(pin.getBoundingClientRect().top), Math.round(pin.getBoundingClientRect().bottom)] : null,\n    scrollY: Math.round(scrollY), maxScroll: document.documentElement.scrollHeight - innerHeight, rail: [rail.style.transform, getComputedStyle(rail).opacity],\n    label: document.querySelector('#pinRefs .pin-label')?.textContent || '', chips: [...document.querySelectorAll('#pinRefs .pin-chip')].map((b) => b.textContent) });\n})()"
+  },
+  {
+   "js": "(() => { const b = [...document.querySelectorAll('#pinRefs .pin-chip.param')][0]; document.getElementById('sl-s').value = 0; document.getElementById('sl-s').dispatchEvent(new Event('input', { bubbles: true })); window.__ct.chip = performance.now(); b.click(); return '把 s 拖回 0，再点小标签「' + b.textContent + '」'; })()"
+  },
+  {
+   "wait": 0.9
+  },
+  {
+   "js": "(() => {\n  const log = window.__pv['s'], t0 = window.__ct['chip'];\n  const prev = log.filter(([t]) => t < t0).pop(), frm = prev ? prev[1] : 0; // 点之前最后写进去的值（没有就是题目给的初值）\n  const seg = log.filter(([t]) => t >= t0 && (!null || t < window.__ct[null]));\n  const dist = Math.abs(2 - frm);\n  const over = seg.filter(([, v]) => (2 - frm) * (v - 2) > 1e-9).length;\n  const within = seg.find(([, v]) => Math.abs(v - 2) <= 0.02 * dist);\n  const steps = seg.slice(1).map(([, v], i) => Math.abs(v - seg[i][1]));\n  const out = { name: 's', from: +frm.toFixed(3), to: 2, frames: seg.length, overshoot: over, within2pctMs: within ? Math.round(within[0] - t0) : null,\n    lastMs: seg.length ? Math.round(seg[seg.length - 1][0] - t0) : null, last: seg.length ? seg[seg.length - 1][1] : null, maxStep: steps.length ? +Math.max(...steps).toFixed(3) : 0,\n    sample: seg.filter((_, i) => i % 3 === 0).map(([t, v]) => [Math.round(t - t0), +v.toFixed(3)]) };\n  if (null) {\n    const t1 = window.__ct[null];\n    const before = log.filter(([t]) => t < t1).pop(), after = log.filter(([t]) => t >= t1).slice(0, 3);\n    const rest = log.filter(([t]) => t >= t1);\n    out.retarget = { atMs: Math.round(t1 - t0), before: before && +before[1].toFixed(3), firstAfter: after.map(([t, v]) => [Math.round(t - t1), +v.toFixed(3)]), to2: None,\n      overshoot2: rest.filter(([, v]) => v > None + 1e-9).length, last2: rest.length ? rest[rest.length - 1][1] : null, last2Ms: rest.length ? Math.round(rest[rest.length - 1][0] - t1) : null };\n  }\n  out.output = document.querySelector('#sl-s').closest('.slider-row').querySelector('output').textContent;\n  out.slider = document.querySelector('#sl-s').value;\n  return JSON.stringify(out);\n})()"
+  },
+  {
+   "snap": "params-moving-chip"
+  }
+ ]
+}

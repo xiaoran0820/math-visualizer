@@ -1,0 +1,163 @@
+{
+ "root": "../../../..",
+ "size": [
+  1280,
+  860
+ ],
+ "visible": true,
+ "steps": [
+  {
+   "load": "http://127.0.0.1:3013/"
+  },
+  {
+   "wait": 1.2
+  },
+  {
+   "js": "localStorage.setItem('mv.lang', 'zh'); localStorage.setItem('mv.mode', 'photo'); 'zh'"
+  },
+  {
+   "load": "http://127.0.0.1:3013/"
+  },
+  {
+   "wait": 1.5
+  },
+  {
+   "js": "(() => { window.__errs = []; window.__warns = [];\n  addEventListener('error', (e) => window.__errs.push(e.message));\n  addEventListener('unhandledrejection', (e) => window.__errs.push(String(e.reason)));\n  const w = console.warn; console.warn = (...a) => { window.__warns.push(a.map(String).join(' ')); w.apply(console, a); };\n  return '记页面上的脚本错误和警告'; })()"
+  },
+  {
+   "js": "document.querySelector('#exampleList .chip[data-id=\"isosceles\"]').click(); '点「isosceles」'"
+  },
+  {
+   "wait": 1.6
+  },
+  {
+   "js": "(() => { const b = document.getElementById('solveBtn'); const t = b.textContent; b.click(); return '点「' + t + '」'; })()"
+  },
+  {
+   "wait": 0.7
+  },
+  {
+   "js": "(() => {\n  const lay = document.querySelector('#solution .solve-layout');\n  if (!lay) return '没有排成「图固定、步骤滚动」：' + document.getElementById('solution').innerHTML.slice(0, 80);\n  const pin = lay.querySelector('.solve-pin'), steps = document.getElementById('solveSteps');\n  const cs = getComputedStyle(pin), r = (el) => { const b = el.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.top + scrollY), Math.round(b.width), Math.round(b.height)]; };\n  const els = [...steps.querySelectorAll('[data-step]')];\n  return JSON.stringify({ noPin: lay.classList.contains('no-pin'), display: getComputedStyle(lay).display, cols: getComputedStyle(lay).gridTemplateColumns,\n    pin: { pos: cs.position, top: cs.top, rect: r(pin), fig: r(document.getElementById('pinFigure')), bg: cs.backgroundColor, label: pin.getAttribute('aria-label') },\n    steps: r(steps), n: els.length, kinds: els.map((e) => e.tagName.toLowerCase()).join(','), tabbable: els.every((e) => e.tabIndex === 0),\n    live: document.getElementById('pinRefs').getAttribute('aria-live'), note: steps.querySelector('.solve-note')?.dataset.i18n || null,\n    solveBtnDisabled: document.getElementById('solveBtn').disabled, warns: window.__warns, errs: window.__errs });\n})()"
+  },
+  {
+   "js": "(() => {\n  const els = [...document.querySelectorAll('#solveSteps [data-step]')];\n  const el = els[0 < 0 ? els.length + 0 : 0];\n  const pin = document.querySelector('#solution .solve-layout:not(.no-pin) .solve-pin');\n  const narrow = matchMedia('(max-width: 900px)').matches;\n  const line = narrow && pin ? (parseFloat(getComputedStyle(pin).top) || 56) + pin.offsetHeight + 24 : innerHeight * 0.4;\n  const y = scrollY + el.getBoundingClientRect().top - line + 2;\n  scrollTo(0, y);\n  return '滚到第 ' + el.dataset.step + ' 段：要滚到 ' + Math.round(y) + '，实际 ' + Math.round(scrollY) + '（最多 ' + (document.documentElement.scrollHeight - innerHeight) + '）';\n})()"
+  },
+  {
+   "wait": 0.7
+  },
+  {
+   "js": "(() => {\n  const els = [...document.querySelectorAll('#solveSteps [data-step]')];\n  const pin = document.querySelector('#solution .solve-layout:not(.no-pin) .solve-pin');\n  const narrow = matchMedia('(max-width: 900px)').matches;\n  const line = narrow && pin ? pin.getBoundingClientRect().bottom + 24 : innerHeight * 0.4;\n  let want = -1; els.forEach((e, i) => { if (e.getBoundingClientRect().top <= line) want = i; });\n  const act = els.findIndex((e) => e.classList.contains('is-active'));\n  const cur = els.findIndex((e) => e.getAttribute('aria-current') === 'step');\n  const rail = document.querySelector('#solveSteps .step-rail');\n  const a = document.activeElement;\n  const ops = els.map((e) => +Number(getComputedStyle(e).opacity).toFixed(2));\n  return JSON.stringify({ byLine: want, active: act, ariaCurrent: cur, ops, opsOk: ops.every((o, i) => o === (i === act ? 1 : 0.62)), focus: a && a.dataset ? a.dataset.step ?? a.tagName : null, line: Math.round(line),\n    tops: els.map((e) => Math.round(e.getBoundingClientRect().top)), pin: pin ? [Math.round(pin.getBoundingClientRect().top), Math.round(pin.getBoundingClientRect().bottom)] : null,\n    scrollY: Math.round(scrollY), maxScroll: document.documentElement.scrollHeight - innerHeight, rail: [rail.style.transform, getComputedStyle(rail).opacity],\n    label: document.querySelector('#pinRefs .pin-label')?.textContent || '', chips: [...document.querySelectorAll('#pinRefs .pin-chip')].map((b) => b.textContent) });\n})()"
+  },
+  {
+   "snap": "scroll-d-0"
+  },
+  {
+   "js": "(() => {\n  const els = [...document.querySelectorAll('#solveSteps [data-step]')];\n  const el = els[1 < 0 ? els.length + 1 : 1];\n  const pin = document.querySelector('#solution .solve-layout:not(.no-pin) .solve-pin');\n  const narrow = matchMedia('(max-width: 900px)').matches;\n  const line = narrow && pin ? (parseFloat(getComputedStyle(pin).top) || 56) + pin.offsetHeight + 24 : innerHeight * 0.4;\n  const y = scrollY + el.getBoundingClientRect().top - line + 2;\n  scrollTo(0, y);\n  return '滚到第 ' + el.dataset.step + ' 段：要滚到 ' + Math.round(y) + '，实际 ' + Math.round(scrollY) + '（最多 ' + (document.documentElement.scrollHeight - innerHeight) + '）';\n})()"
+  },
+  {
+   "wait": 0.7
+  },
+  {
+   "js": "(() => {\n  const els = [...document.querySelectorAll('#solveSteps [data-step]')];\n  const pin = document.querySelector('#solution .solve-layout:not(.no-pin) .solve-pin');\n  const narrow = matchMedia('(max-width: 900px)').matches;\n  const line = narrow && pin ? pin.getBoundingClientRect().bottom + 24 : innerHeight * 0.4;\n  let want = -1; els.forEach((e, i) => { if (e.getBoundingClientRect().top <= line) want = i; });\n  const act = els.findIndex((e) => e.classList.contains('is-active'));\n  const cur = els.findIndex((e) => e.getAttribute('aria-current') === 'step');\n  const rail = document.querySelector('#solveSteps .step-rail');\n  const a = document.activeElement;\n  const ops = els.map((e) => +Number(getComputedStyle(e).opacity).toFixed(2));\n  return JSON.stringify({ byLine: want, active: act, ariaCurrent: cur, ops, opsOk: ops.every((o, i) => o === (i === act ? 1 : 0.62)), focus: a && a.dataset ? a.dataset.step ?? a.tagName : null, line: Math.round(line),\n    tops: els.map((e) => Math.round(e.getBoundingClientRect().top)), pin: pin ? [Math.round(pin.getBoundingClientRect().top), Math.round(pin.getBoundingClientRect().bottom)] : null,\n    scrollY: Math.round(scrollY), maxScroll: document.documentElement.scrollHeight - innerHeight, rail: [rail.style.transform, getComputedStyle(rail).opacity],\n    label: document.querySelector('#pinRefs .pin-label')?.textContent || '', chips: [...document.querySelectorAll('#pinRefs .pin-chip')].map((b) => b.textContent) });\n})()"
+  },
+  {
+   "snap": "scroll-d-1"
+  },
+  {
+   "js": "(() => {\n  const els = [...document.querySelectorAll('#solveSteps [data-step]')];\n  const el = els[2 < 0 ? els.length + 2 : 2];\n  const pin = document.querySelector('#solution .solve-layout:not(.no-pin) .solve-pin');\n  const narrow = matchMedia('(max-width: 900px)').matches;\n  const line = narrow && pin ? (parseFloat(getComputedStyle(pin).top) || 56) + pin.offsetHeight + 24 : innerHeight * 0.4;\n  const y = scrollY + el.getBoundingClientRect().top - line + 2;\n  scrollTo(0, y);\n  return '滚到第 ' + el.dataset.step + ' 段：要滚到 ' + Math.round(y) + '，实际 ' + Math.round(scrollY) + '（最多 ' + (document.documentElement.scrollHeight - innerHeight) + '）';\n})()"
+  },
+  {
+   "wait": 0.7
+  },
+  {
+   "js": "(() => {\n  const els = [...document.querySelectorAll('#solveSteps [data-step]')];\n  const pin = document.querySelector('#solution .solve-layout:not(.no-pin) .solve-pin');\n  const narrow = matchMedia('(max-width: 900px)').matches;\n  const line = narrow && pin ? pin.getBoundingClientRect().bottom + 24 : innerHeight * 0.4;\n  let want = -1; els.forEach((e, i) => { if (e.getBoundingClientRect().top <= line) want = i; });\n  const act = els.findIndex((e) => e.classList.contains('is-active'));\n  const cur = els.findIndex((e) => e.getAttribute('aria-current') === 'step');\n  const rail = document.querySelector('#solveSteps .step-rail');\n  const a = document.activeElement;\n  const ops = els.map((e) => +Number(getComputedStyle(e).opacity).toFixed(2));\n  return JSON.stringify({ byLine: want, active: act, ariaCurrent: cur, ops, opsOk: ops.every((o, i) => o === (i === act ? 1 : 0.62)), focus: a && a.dataset ? a.dataset.step ?? a.tagName : null, line: Math.round(line),\n    tops: els.map((e) => Math.round(e.getBoundingClientRect().top)), pin: pin ? [Math.round(pin.getBoundingClientRect().top), Math.round(pin.getBoundingClientRect().bottom)] : null,\n    scrollY: Math.round(scrollY), maxScroll: document.documentElement.scrollHeight - innerHeight, rail: [rail.style.transform, getComputedStyle(rail).opacity],\n    label: document.querySelector('#pinRefs .pin-label')?.textContent || '', chips: [...document.querySelectorAll('#pinRefs .pin-chip')].map((b) => b.textContent) });\n})()"
+  },
+  {
+   "snap": "scroll-d-2"
+  },
+  {
+   "js": "(() => {\n  const els = [...document.querySelectorAll('#solveSteps [data-step]')];\n  const el = els[3 < 0 ? els.length + 3 : 3];\n  const pin = document.querySelector('#solution .solve-layout:not(.no-pin) .solve-pin');\n  const narrow = matchMedia('(max-width: 900px)').matches;\n  const line = narrow && pin ? (parseFloat(getComputedStyle(pin).top) || 56) + pin.offsetHeight + 24 : innerHeight * 0.4;\n  const y = scrollY + el.getBoundingClientRect().top - line + 2;\n  scrollTo(0, y);\n  return '滚到第 ' + el.dataset.step + ' 段：要滚到 ' + Math.round(y) + '，实际 ' + Math.round(scrollY) + '（最多 ' + (document.documentElement.scrollHeight - innerHeight) + '）';\n})()"
+  },
+  {
+   "wait": 0.7
+  },
+  {
+   "js": "(() => {\n  const els = [...document.querySelectorAll('#solveSteps [data-step]')];\n  const pin = document.querySelector('#solution .solve-layout:not(.no-pin) .solve-pin');\n  const narrow = matchMedia('(max-width: 900px)').matches;\n  const line = narrow && pin ? pin.getBoundingClientRect().bottom + 24 : innerHeight * 0.4;\n  let want = -1; els.forEach((e, i) => { if (e.getBoundingClientRect().top <= line) want = i; });\n  const act = els.findIndex((e) => e.classList.contains('is-active'));\n  const cur = els.findIndex((e) => e.getAttribute('aria-current') === 'step');\n  const rail = document.querySelector('#solveSteps .step-rail');\n  const a = document.activeElement;\n  const ops = els.map((e) => +Number(getComputedStyle(e).opacity).toFixed(2));\n  return JSON.stringify({ byLine: want, active: act, ariaCurrent: cur, ops, opsOk: ops.every((o, i) => o === (i === act ? 1 : 0.62)), focus: a && a.dataset ? a.dataset.step ?? a.tagName : null, line: Math.round(line),\n    tops: els.map((e) => Math.round(e.getBoundingClientRect().top)), pin: pin ? [Math.round(pin.getBoundingClientRect().top), Math.round(pin.getBoundingClientRect().bottom)] : null,\n    scrollY: Math.round(scrollY), maxScroll: document.documentElement.scrollHeight - innerHeight, rail: [rail.style.transform, getComputedStyle(rail).opacity],\n    label: document.querySelector('#pinRefs .pin-label')?.textContent || '', chips: [...document.querySelectorAll('#pinRefs .pin-chip')].map((b) => b.textContent) });\n})()"
+  },
+  {
+   "snap": "scroll-d-3"
+  },
+  {
+   "js": "(() => {\n  const els = [...document.querySelectorAll('#solveSteps [data-step]')];\n  const el = els[4 < 0 ? els.length + 4 : 4];\n  const pin = document.querySelector('#solution .solve-layout:not(.no-pin) .solve-pin');\n  const narrow = matchMedia('(max-width: 900px)').matches;\n  const line = narrow && pin ? (parseFloat(getComputedStyle(pin).top) || 56) + pin.offsetHeight + 24 : innerHeight * 0.4;\n  const y = scrollY + el.getBoundingClientRect().top - line + 2;\n  scrollTo(0, y);\n  return '滚到第 ' + el.dataset.step + ' 段：要滚到 ' + Math.round(y) + '，实际 ' + Math.round(scrollY) + '（最多 ' + (document.documentElement.scrollHeight - innerHeight) + '）';\n})()"
+  },
+  {
+   "wait": 0.7
+  },
+  {
+   "js": "(() => {\n  const els = [...document.querySelectorAll('#solveSteps [data-step]')];\n  const pin = document.querySelector('#solution .solve-layout:not(.no-pin) .solve-pin');\n  const narrow = matchMedia('(max-width: 900px)').matches;\n  const line = narrow && pin ? pin.getBoundingClientRect().bottom + 24 : innerHeight * 0.4;\n  let want = -1; els.forEach((e, i) => { if (e.getBoundingClientRect().top <= line) want = i; });\n  const act = els.findIndex((e) => e.classList.contains('is-active'));\n  const cur = els.findIndex((e) => e.getAttribute('aria-current') === 'step');\n  const rail = document.querySelector('#solveSteps .step-rail');\n  const a = document.activeElement;\n  const ops = els.map((e) => +Number(getComputedStyle(e).opacity).toFixed(2));\n  return JSON.stringify({ byLine: want, active: act, ariaCurrent: cur, ops, opsOk: ops.every((o, i) => o === (i === act ? 1 : 0.62)), focus: a && a.dataset ? a.dataset.step ?? a.tagName : null, line: Math.round(line),\n    tops: els.map((e) => Math.round(e.getBoundingClientRect().top)), pin: pin ? [Math.round(pin.getBoundingClientRect().top), Math.round(pin.getBoundingClientRect().bottom)] : null,\n    scrollY: Math.round(scrollY), maxScroll: document.documentElement.scrollHeight - innerHeight, rail: [rail.style.transform, getComputedStyle(rail).opacity],\n    label: document.querySelector('#pinRefs .pin-label')?.textContent || '', chips: [...document.querySelectorAll('#pinRefs .pin-chip')].map((b) => b.textContent) });\n})()"
+  },
+  {
+   "snap": "scroll-d-4"
+  },
+  {
+   "js": "(() => {\n  const els = [...document.querySelectorAll('#solveSteps [data-step]')];\n  const ops = els.map((e) => +Number(getComputedStyle(e).opacity).toFixed(3));\n  const rgb = (s) => (s.match(/[\\d.]+/g) || []).map(Number);\n  const bgOf = (el) => { for (let n = el; n; n = n.parentElement) { const c = rgb(getComputedStyle(n).backgroundColor); if (c.length >= 3 && (c.length < 4 || c[3] > 0.99)) return c.slice(0, 3); } return [255, 255, 255]; };\n  const lum = (c) => { const [r, g, b] = c.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };\n  const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return +((x + 0.05) / (y + 0.05)).toFixed(2); };\n  const mix = (fg, bg, o) => fg.map((v, k) => v * o + bg[k] * (1 - o));\n  const s = els.find((e) => !e.classList.contains('is-active')) || els[0];\n  const fg = rgb(getComputedStyle(s).color).slice(0, 3), bg = bgOf(s);\n  const lab = document.querySelector('#pinRefs .pin-label'), chip = document.querySelector('#pinRefs .pin-chip');\n  const one = (el) => el ? ratio(rgb(getComputedStyle(el).color).slice(0, 3), bgOf(el)) : null;\n  return JSON.stringify({ opacities: ops, fg, bg, active: ratio(fg, bg), dimmed062: ratio(mix(fg, bg, 0.62), bg), pinLabel: one(lab), chip: one(chip),\n    stepTransition: getComputedStyle(s).transition, railTransition: getComputedStyle(document.querySelector('#solveSteps .step-rail')).transition });\n})()"
+  },
+  {
+   "js": "scrollTo(0, 0); '回到顶上'"
+  },
+  {
+   "wait": 0.6
+  },
+  {
+   "js": "(() => {\n  const els = [...document.querySelectorAll('#solveSteps [data-step]')];\n  const pin = document.querySelector('#solution .solve-layout:not(.no-pin) .solve-pin');\n  const narrow = matchMedia('(max-width: 900px)').matches;\n  const line = narrow && pin ? pin.getBoundingClientRect().bottom + 24 : innerHeight * 0.4;\n  let want = -1; els.forEach((e, i) => { if (e.getBoundingClientRect().top <= line) want = i; });\n  const act = els.findIndex((e) => e.classList.contains('is-active'));\n  const cur = els.findIndex((e) => e.getAttribute('aria-current') === 'step');\n  const rail = document.querySelector('#solveSteps .step-rail');\n  const a = document.activeElement;\n  const ops = els.map((e) => +Number(getComputedStyle(e).opacity).toFixed(2));\n  return JSON.stringify({ byLine: want, active: act, ariaCurrent: cur, ops, opsOk: ops.every((o, i) => o === (i === act ? 1 : 0.62)), focus: a && a.dataset ? a.dataset.step ?? a.tagName : null, line: Math.round(line),\n    tops: els.map((e) => Math.round(e.getBoundingClientRect().top)), pin: pin ? [Math.round(pin.getBoundingClientRect().top), Math.round(pin.getBoundingClientRect().bottom)] : null,\n    scrollY: Math.round(scrollY), maxScroll: document.documentElement.scrollHeight - innerHeight, rail: [rail.style.transform, getComputedStyle(rail).opacity],\n    label: document.querySelector('#pinRefs .pin-label')?.textContent || '', chips: [...document.querySelectorAll('#pinRefs .pin-chip')].map((b) => b.textContent) });\n})()"
+  },
+  {
+   "js": "scrollTo(0, document.documentElement.scrollHeight); '滚到最底'"
+  },
+  {
+   "wait": 0.6
+  },
+  {
+   "js": "(() => {\n  const els = [...document.querySelectorAll('#solveSteps [data-step]')];\n  const pin = document.querySelector('#solution .solve-layout:not(.no-pin) .solve-pin');\n  const narrow = matchMedia('(max-width: 900px)').matches;\n  const line = narrow && pin ? pin.getBoundingClientRect().bottom + 24 : innerHeight * 0.4;\n  let want = -1; els.forEach((e, i) => { if (e.getBoundingClientRect().top <= line) want = i; });\n  const act = els.findIndex((e) => e.classList.contains('is-active'));\n  const cur = els.findIndex((e) => e.getAttribute('aria-current') === 'step');\n  const rail = document.querySelector('#solveSteps .step-rail');\n  const a = document.activeElement;\n  const ops = els.map((e) => +Number(getComputedStyle(e).opacity).toFixed(2));\n  return JSON.stringify({ byLine: want, active: act, ariaCurrent: cur, ops, opsOk: ops.every((o, i) => o === (i === act ? 1 : 0.62)), focus: a && a.dataset ? a.dataset.step ?? a.tagName : null, line: Math.round(line),\n    tops: els.map((e) => Math.round(e.getBoundingClientRect().top)), pin: pin ? [Math.round(pin.getBoundingClientRect().top), Math.round(pin.getBoundingClientRect().bottom)] : null,\n    scrollY: Math.round(scrollY), maxScroll: document.documentElement.scrollHeight - innerHeight, rail: [rail.style.transform, getComputedStyle(rail).opacity],\n    label: document.querySelector('#pinRefs .pin-label')?.textContent || '', chips: [...document.querySelectorAll('#pinRefs .pin-chip')].map((b) => b.textContent) });\n})()"
+  },
+  {
+   "snap": "scroll-d-bottom"
+  },
+  {
+   "js": "document.querySelector('#exampleList .chip[data-id=\"moving-point\"]').click(); '点「moving-point」'"
+  },
+  {
+   "wait": 1.6
+  },
+  {
+   "js": "(() => { const b = document.getElementById('solveBtn'); const t = b.textContent; b.click(); return '点「' + t + '」'; })()"
+  },
+  {
+   "wait": 0.7
+  },
+  {
+   "js": "(() => {\n  const els = [...document.querySelectorAll('#solveSteps [data-step]')];\n  const el = els[1 < 0 ? els.length + 1 : 1];\n  const pin = document.querySelector('#solution .solve-layout:not(.no-pin) .solve-pin');\n  const narrow = matchMedia('(max-width: 900px)').matches;\n  const line = narrow && pin ? (parseFloat(getComputedStyle(pin).top) || 56) + pin.offsetHeight + 24 : innerHeight * 0.4;\n  const y = scrollY + el.getBoundingClientRect().top - line + 2;\n  scrollTo(0, y);\n  return '滚到第 ' + el.dataset.step + ' 段：要滚到 ' + Math.round(y) + '，实际 ' + Math.round(scrollY) + '（最多 ' + (document.documentElement.scrollHeight - innerHeight) + '）';\n})()"
+  },
+  {
+   "wait": 0.9
+  },
+  {
+   "js": "(() => {\n  const els = [...document.querySelectorAll('#solveSteps [data-step]')];\n  const pin = document.querySelector('#solution .solve-layout:not(.no-pin) .solve-pin');\n  const narrow = matchMedia('(max-width: 900px)').matches;\n  const line = narrow && pin ? pin.getBoundingClientRect().bottom + 24 : innerHeight * 0.4;\n  let want = -1; els.forEach((e, i) => { if (e.getBoundingClientRect().top <= line) want = i; });\n  const act = els.findIndex((e) => e.classList.contains('is-active'));\n  const cur = els.findIndex((e) => e.getAttribute('aria-current') === 'step');\n  const rail = document.querySelector('#solveSteps .step-rail');\n  const a = document.activeElement;\n  const ops = els.map((e) => +Number(getComputedStyle(e).opacity).toFixed(2));\n  return JSON.stringify({ byLine: want, active: act, ariaCurrent: cur, ops, opsOk: ops.every((o, i) => o === (i === act ? 1 : 0.62)), focus: a && a.dataset ? a.dataset.step ?? a.tagName : null, line: Math.round(line),\n    tops: els.map((e) => Math.round(e.getBoundingClientRect().top)), pin: pin ? [Math.round(pin.getBoundingClientRect().top), Math.round(pin.getBoundingClientRect().bottom)] : null,\n    scrollY: Math.round(scrollY), maxScroll: document.documentElement.scrollHeight - innerHeight, rail: [rail.style.transform, getComputedStyle(rail).opacity],\n    label: document.querySelector('#pinRefs .pin-label')?.textContent || '', chips: [...document.querySelectorAll('#pinRefs .pin-chip')].map((b) => b.textContent) });\n})()"
+  },
+  {
+   "snap": "scroll-d-moving-1"
+  },
+  {
+   "js": "(() => {\n  const els = [...document.querySelectorAll('#solveSteps [data-step]')];\n  const el = els[2 < 0 ? els.length + 2 : 2];\n  const pin = document.querySelector('#solution .solve-layout:not(.no-pin) .solve-pin');\n  const narrow = matchMedia('(max-width: 900px)').matches;\n  const line = narrow && pin ? (parseFloat(getComputedStyle(pin).top) || 56) + pin.offsetHeight + 24 : innerHeight * 0.4;\n  const y = scrollY + el.getBoundingClientRect().top - line + 2;\n  scrollTo(0, y);\n  return '滚到第 ' + el.dataset.step + ' 段：要滚到 ' + Math.round(y) + '，实际 ' + Math.round(scrollY) + '（最多 ' + (document.documentElement.scrollHeight - innerHeight) + '）';\n})()"
+  },
+  {
+   "wait": 0.9
+  },
+  {
+   "js": "(() => {\n  const els = [...document.querySelectorAll('#solveSteps [data-step]')];\n  const pin = document.querySelector('#solution .solve-layout:not(.no-pin) .solve-pin');\n  const narrow = matchMedia('(max-width: 900px)').matches;\n  const line = narrow && pin ? pin.getBoundingClientRect().bottom + 24 : innerHeight * 0.4;\n  let want = -1; els.forEach((e, i) => { if (e.getBoundingClientRect().top <= line) want = i; });\n  const act = els.findIndex((e) => e.classList.contains('is-active'));\n  const cur = els.findIndex((e) => e.getAttribute('aria-current') === 'step');\n  const rail = document.querySelector('#solveSteps .step-rail');\n  const a = document.activeElement;\n  const ops = els.map((e) => +Number(getComputedStyle(e).opacity).toFixed(2));\n  return JSON.stringify({ byLine: want, active: act, ariaCurrent: cur, ops, opsOk: ops.every((o, i) => o === (i === act ? 1 : 0.62)), focus: a && a.dataset ? a.dataset.step ?? a.tagName : null, line: Math.round(line),\n    tops: els.map((e) => Math.round(e.getBoundingClientRect().top)), pin: pin ? [Math.round(pin.getBoundingClientRect().top), Math.round(pin.getBoundingClientRect().bottom)] : null,\n    scrollY: Math.round(scrollY), maxScroll: document.documentElement.scrollHeight - innerHeight, rail: [rail.style.transform, getComputedStyle(rail).opacity],\n    label: document.querySelector('#pinRefs .pin-label')?.textContent || '', chips: [...document.querySelectorAll('#pinRefs .pin-chip')].map((b) => b.textContent) });\n})()"
+  },
+  {
+   "snap": "scroll-d-moving-2"
+  }
+ ]
+}

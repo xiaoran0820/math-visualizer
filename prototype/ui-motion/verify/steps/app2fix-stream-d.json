@@ -1,0 +1,117 @@
+{
+ "root": "../../../..",
+ "size": [
+  1280,
+  860
+ ],
+ "steps": [
+  {
+   "load": "http://127.0.0.1:3013/"
+  },
+  {
+   "wait": 1.2
+  },
+  {
+   "js": "localStorage.setItem('mv.lang', 'zh'); localStorage.setItem('mv.mode', 'photo'); 'zh、拍照'"
+  },
+  {
+   "load": "http://127.0.0.1:3013/"
+  },
+  {
+   "wait": 1.5
+  },
+  {
+   "js": "(() => { window.__errs = []; addEventListener('error', (e) => window.__errs.push(String(e.message))); addEventListener('unhandledrejection', (e) => window.__errs.push(String(e.reason))); const w = console.warn; console.warn = (...a) => { window.__errs.push('warn ' + a.join(' ')); w.apply(console, a); }; return '开始记脚本错误和警告'; })()"
+  },
+  {
+   "js": "(() => {\n  const tok = window.__tok = (el) => {\n    const c = el.cloneNode(true);\n    c.querySelectorAll('.katex-display, .katex').forEach((k) => k.replaceWith('⟦k⟧'));\n    return c.textContent.replace(/\\s+/g, '');\n  };\n  const caretOf = window.__caretOf = (v) => {\n    const last = v.lastElementChild;\n    const cands = [['自己', v], ['最后一块', last], ['最后一项', last && /^(OL|UL)$/.test(last.tagName) ? last.lastElementChild : null]];\n    for (const [name, el] of cands) {\n      if (!el) continue;\n      const cs = getComputedStyle(el, '::after');\n      if (cs.content && cs.content !== 'none' && cs.content !== 'normal') return name + ' ' + el.tagName + ' ' + cs.content + ' ' + cs.animationName;\n    }\n    return '';\n  };\n  const R = window.__R = { problemView: [], solution: [] };\n  for (const id of Object.keys(R)) {\n    const v = document.getElementById(id);\n    const rec = () => {\n      const s = tok(v), st = R[id], prev = st[st.length - 1], caret = caretOf(v), streaming = v.classList.contains('streaming');\n      if (!prev || prev.s !== s || prev.caret !== caret || prev.streaming !== streaming) st.push({ t: Math.round(performance.now()), s, caret, streaming });\n    };\n    new MutationObserver(rec).observe(v, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class'] });\n  }\n  return '开始记题目、解题两处每次显示的样子（公式记成 ⟦k⟧）和光标在哪';\n})()"
+  },
+  {
+   "js": "(() => {\n  const c = document.createElement('canvas'); c.width = 640; c.height = 240;\n  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 640, 240); g.fillStyle = '#111'; g.font = '30px sans-serif';\n  g.fillText('AB = AC = 5, BC = 6, DE ⊥ AC', 24, 90); g.fillText('求 DE 的长', 24, 150);\n  const bin = atob(c.toDataURL('image/png').split(',')[1]), u8 = new Uint8Array(bin.length);\n  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);\n  const dt = new DataTransfer(); dt.items.add(new File([u8], 'q.png', { type: 'image/png' }));\n  const inp = document.getElementById('fileInput'); let seen = 0;\n  document.addEventListener('change', (e) => { seen = e.target.files.length; }, { capture: true, once: true });\n  inp.files = dt.files; inp.dispatchEvent(new Event('change', { bubbles: true }));\n  return '放进一张题目图片：App 收到 ' + seen + ' 个文件';\n})()"
+  },
+  {
+   "wait": 1.0
+  },
+  {
+   "js": "setTimeout(() => document.getElementById('runBtn').click(), 300); '0.3 s 后点「识别并可视化」（假模型）'"
+  },
+  {
+   "wait": 9.0
+  },
+  {
+   "js": "(() => {\n  const st = window.__R['problemView'], ref = window.__tok(document.getElementById('problemView'));\n  const live = st.filter((x) => x.streaming);\n  const bad = live.filter((x) => !ref.startsWith(x.s));\n  let shrink = 0; for (let i = 1; i < live.length; i++) if (live[i].s.length < live[i - 1].s.length) shrink++;\n  const places = [...new Set(live.map((x) => x.caret.split(' ').slice(0, 2).join(' ') || '没有光标'))];\n  const contents = [...new Set(live.map((x) => x.caret.split(' ').slice(2).join(' ')).filter(Boolean))];\n  const end = st[st.length - 1];\n  return '题目（识别）：还在收时显示了 ' + live.length + ' 次，不是最终排版开头一段的 ' + bad.length + ' 次' + (bad.length ? '（' + bad.slice(0, 3).map((x) => JSON.stringify(x.s.slice(-24))).join('、') + '）' : '') +\n    '，字变少 ' + shrink + ' 次；光标在：' + places.join('、') + '；光标的内容和动画：' + contents.join('、') +\n    '；收完：' + (end.streaming ? '还标着 streaming' : '不再标 streaming') + '，光标' + (end.caret ? '还在（' + end.caret + '）' : '没有了') +\n    '；每次的样子：' + live.map((x) => x.s.slice(-14)).join(' ｜ ');\n})()"
+  },
+  {
+   "snap": "after-ocr"
+  },
+  {
+   "js": "(() => { const b = document.getElementById('solveBtn'); const t = b.textContent; b.click(); return '点「' + t + '」'; })()"
+  },
+  {
+   "wait": 4.0
+  },
+  {
+   "js": "(() => {\n  const st = window.__R['solution'], ref = (() => { const c = document.getElementById('solveSteps').cloneNode(true); c.querySelectorAll('.solve-note, .step-rail, .step-spacer').forEach((n) => n.remove()); return window.__tok(c); })();\n  const live = st.filter((x) => x.streaming);\n  const bad = live.filter((x) => !ref.startsWith(x.s));\n  let shrink = 0; for (let i = 1; i < live.length; i++) if (live[i].s.length < live[i - 1].s.length) shrink++;\n  const places = [...new Set(live.map((x) => x.caret.split(' ').slice(0, 2).join(' ') || '没有光标'))];\n  const contents = [...new Set(live.map((x) => x.caret.split(' ').slice(2).join(' ')).filter(Boolean))];\n  const end = st[st.length - 1];\n  return '解题思路：还在收时显示了 ' + live.length + ' 次，不是最终排版开头一段的 ' + bad.length + ' 次' + (bad.length ? '（' + bad.slice(0, 3).map((x) => JSON.stringify(x.s.slice(-24))).join('、') + '）' : '') +\n    '，字变少 ' + shrink + ' 次；光标在：' + places.join('、') + '；光标的内容和动画：' + contents.join('、') +\n    '；收完：' + (end.streaming ? '还标着 streaming' : '不再标 streaming') + '，光标' + (end.caret ? '还在（' + end.caret + '）' : '没有了') +\n    '；每次的样子：' + live.map((x) => x.s.slice(-14)).join(' ｜ ');\n})()"
+  },
+  {
+   "js": "(() => { const o = document.getElementById('solution'); return '解题区：' + (o.classList.contains('streaming') ? '标着 streaming' : '没标 streaming') + '，光标' + (window.__caretOf(o) || '没有') + '，按钮「' + document.getElementById('solveBtn').textContent + '」，开头 ' + JSON.stringify(o.textContent.slice(0, 24)); })()"
+  },
+  {
+   "snap": "after-solve"
+  },
+  {
+   "js": "(() => { const b = document.getElementById('solveBtn'); const t = b.textContent; b.click(); return '点「' + t + '」'; })()"
+  },
+  {
+   "wait": 0.35
+  },
+  {
+   "js": "(() => { const o = document.getElementById('solution'); return '解题区：' + (o.classList.contains('streaming') ? '标着 streaming' : '没标 streaming') + '，光标' + (window.__caretOf(o) || '没有') + '，按钮「' + document.getElementById('solveBtn').textContent + '」，开头 ' + JSON.stringify(o.textContent.slice(0, 24)); })()"
+  },
+  {
+   "js": "(() => { const b = document.getElementById('solveBtn'); const t = b.textContent; b.click(); return '写到一半点「' + t + '」'; })()"
+  },
+  {
+   "wait": 0.6
+  },
+  {
+   "js": "(() => { const o = document.getElementById('solution'); return '解题区：' + (o.classList.contains('streaming') ? '标着 streaming' : '没标 streaming') + '，光标' + (window.__caretOf(o) || '没有') + '，按钮「' + document.getElementById('solveBtn').textContent + '」，开头 ' + JSON.stringify(o.textContent.slice(0, 24)); })()"
+  },
+  {
+   "snap": "after-stop"
+  },
+  {
+   "js": "(() => { const b = document.getElementById('solveBtn'); const t = b.textContent; b.click(); return '再点「' + t + '」'; })()"
+  },
+  {
+   "wait": 0.3
+  },
+  {
+   "js": "(() => { const o = document.getElementById('solution'); return '解题区：' + (o.classList.contains('streaming') ? '标着 streaming' : '没标 streaming') + '，光标' + (window.__caretOf(o) || '没有') + '，按钮「' + document.getElementById('solveBtn').textContent + '」，开头 ' + JSON.stringify(o.textContent.slice(0, 24)); })()"
+  },
+  {
+   "js": "(() => { document.querySelector('.seg-btn[data-mode=\"photo\"]'); const c = document.querySelector('#exampleList .chip[data-id=\"isosceles\"]'); if (!c) return '没找到示例题按钮'; c.click(); return '写到一半点示例题「' + c.textContent + '」'; })()"
+  },
+  {
+   "wait": 2.0
+  },
+  {
+   "js": "(() => { const o = document.getElementById('solution'); return '解题区：' + (o.classList.contains('streaming') ? '标着 streaming' : '没标 streaming') + '，光标' + (window.__caretOf(o) || '没有') + '，按钮「' + document.getElementById('solveBtn').textContent + '」，开头 ' + JSON.stringify(o.textContent.slice(0, 24)); })()"
+  },
+  {
+   "js": "(() => { const b = document.getElementById('solveBtn'); const t = b.textContent; b.click(); return '点「' + t + '」'; })()"
+  },
+  {
+   "wait": 1.5
+  },
+  {
+   "js": "(() => { const o = document.getElementById('solution'); return '解题区：' + (o.classList.contains('streaming') ? '标着 streaming' : '没标 streaming') + '，光标' + (window.__caretOf(o) || '没有') + '，按钮「' + document.getElementById('solveBtn').textContent + '」，开头 ' + JSON.stringify(o.textContent.slice(0, 24)); })()"
+  },
+  {
+   "js": "(() => '脚本错误和警告：' + (window.__errs.length ? window.__errs.join(' | ') : '没有'))()"
+  },
+  {
+   "js": "(() => {\n  let n = 0;\n  for (const sheet of document.styleSheets) { let rules; try { rules = sheet.cssRules; } catch { continue; }\n    for (const r of rules) if (r.media && /prefers-reduced-motion:\\s*reduce/.test(r.media.mediaText)) { r.media.mediaText = 'all'; n++; } }\n  const v = document.getElementById('problemView'); v.classList.add('streaming');\n  const got = window.__caretOf(v); v.classList.remove('streaming');\n  return '模拟减少动态效果（改了 ' + n + ' 段条件），题目标上 streaming 时光标：' + got;\n})()"
+  }
+ ]
+}
