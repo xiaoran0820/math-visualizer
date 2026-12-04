@@ -1,0 +1,179 @@
+# 171 遍“说明里算错”（人工核对类别“文字错”、理由里写到 layout）逐条分类：如果说明里的数一律由程序算（{…}），这一遍的 layout 错误能不能从根上避免。
+# 依据：train/real/practice/review/ 里的人工理由 + 这一遍的 layout 原文（2026-12-03，Claude 逐条读过 171 条）。
+# 类别：数-结果 = 错的是结果值（坐标、长度、函数值、根、斜率……），写成 {…} 引用图里的对象就对；
+#       数-推导 = 错在中间推导（联立后的方程、配方式、导数式、代入后的算式），layout 只写方法、结果由程序算才能避免；
+#       混合 = 既有数的错，也有说法、结论、公式的错；说法 = 只有说法、结论、公式的错（{…} 管不了）；无 = layout 其实没错（理由里写的是“layout 对”）。
+# 其他错：这一遍在 layout 以外还有错（insight、标题、图中文字、重复画的点、图本身……），layout 改对了这一遍也还是不能用。空命令不算（拼数据时自动去掉）。
+# 向量题“以 u、v 为邻边的平行四边形的对角线”说的不是 u+v 时，按人工核对在 bank-GZ06018 direct#2 定的标准算说法错（有几条人工理由没写这一处）。
+序号	题号	哪一遍	类别	其他错	说明
+1	bank-GZ00522	direct#0	数-结果	否	f(-2) 的值
+2	bank-GZ00673	direct#0	说法	是	平移规则写反；insight 也错、图没表现平移
+3	bank-GZ00516	direct#1	数-结果	是	方程的解 x；title“值域”、insight 无意义
+4	bank-GZ00692	direct#0	说法	是	说用了 Translate(0,2)，图里没用；图中文字显示成空
+5	bank-GZ00701	direct#0	数-推导	否	联立后 6x=19 符号错，交点也错
+6	bank-GZ00703	direct#0	数-推导	否	联立后 2x=-3 错，y 也错
+7	bank-GZ00707	direct#0	数-推导	否	联立后 2x=-12 错，交点也错
+8	bank-GZ00701	direct#1	数-推导	否	同 5
+9	bank-GZ00703	direct#1	数-推导	否	同 6
+10	bank-GZ00707	direct#1	数-推导	否	同 7
+11	bank-GZ00768	direct#1	数-结果	否	端点函数值
+12	bank-GZ00537	direct#3	数-结果	是	方程的解 x；insight“求出两根”
+13	bank-GZ00701	direct#2	数-推导	否	同 5
+14	bank-GZ00707	direct#2	数-推导	是	同 7；图中文字多一个错的点
+15	bank-GZ00768	direct#2	数-结果	否	端点函数值
+16	bank-GZ00781	direct#2	数-结果	是	端点坐标；title“二次函数”、图中区间颠倒
+17	bank-GZ00783	direct#1	数-结果	否	端点函数值
+18	bank-GZ00787	direct#3	数-结果	是	端点函数值；图中区间颠倒
+19	bank-GZ00701	direct#3	数-结果	否	交点纵坐标（方程和横坐标对）
+20	bank-GZ00707	direct#3	数-推导	是	同 7；图中文字多一个错的点
+21	bank-GZ00768	direct#3	数-结果	否	端点坐标
+22	bank-GZ00783	direct#2	数-结果	否	端点函数值
+23	bank-GZ01002	direct#0	数-推导	否	配方式的常数项、顶点
+24	bank-GZ01002	direct#1	数-推导	否	同 23
+25	bank-GZ01027	direct#1	数-推导	是	配方式、顶点；文字放得离图很远
+26	bank-GZ01114	direct#0	数-推导	是	配方式、顶点；图中值域错
+27	bank-GZ01124	direct#2	说法	是	“开口向下无最大值”说反；insight 误导
+28	bank-GZ01140	direct#0	数-结果	是	顶点、值域端点；文字放得离图很远
+29	bank-GZ01002	direct#2	数-推导	是	同 23；文字不在顶点旁
+30	bank-GZ01027	direct#2	数-推导	否	配方式、顶点
+31	bank-GZ01114	direct#1	混合	是	配方式、顶点（数）+ 值域写成两端有界的闭区间（说法）；图中值域错
+32	bank-GZ01140	direct#1	数-结果	是	顶点、最小值；insight 错、文字离图很远
+33	bank-GZ01405	direct#0	数-结果	是	顶点纵坐标；图中“最大值 —”、insight 提到没有的滑块
+34	bank-GZ01002	direct#3	数-推导	否	同 23
+35	bank-GZ01114	direct#2	混合	是	顶点（数）+ 值域方向（说法）；图中值域方向错
+36	bank-GZ01140	direct#2	数-结果	是	顶点；insight 无意义、文字离图很远
+37	bank-GZ01410	direct#0	数-结果	是	顶点纵坐标；图中“最大收入 —”
+38	bank-GZ01424	direct#3	无	是	layout 对；图中文字跟着滑块变
+39	bank-GZ01450	best3#0	数-结果	是	顶点纵坐标；图中“最大收入 —”
+40	bank-GZ01451	direct#0	数-推导	否	联立后的方程、根、弦长、顶点、面积
+41	bank-GZ01457	direct#0	数-结果	否	方程对，根算错
+42	bank-GZ01451	direct#2	数-推导	否	联立后的方程、根
+43	bank-GZ01457	direct#1	数-结果	是	根；insight 无意义
+44	bank-GZ01466	best3#0	数-结果	否	两根之积、顶点、高
+45	bank-GZ01482	direct#0	数-推导	否	方程、根、顶点、弦长、面积
+46	bank-GZ01451	direct#3	数-推导	是	联立后的方程、根；insight 无意义
+47	bank-GZ01457	direct#2	数-结果	否	根、交点
+48	bank-GZ01482	direct#1	数-推导	否	联立后的方程、根
+49	bank-GZ01550	direct#0	混合	是	f(6)、极值（数）+“x=1 处取得极值”（说法，没有极值）；同一点画两次
+50	bank-GZ01607	direct#1	数-结果	是	根；insight“相切”错、每个根画两遍
+51	bank-GZ01482	direct#2	数-推导	否	联立后的方程、根、交点
+52	bank-GZ01545	direct#1	混合	是	f(-6)（数）+“三个根”（说法）；同一点画两次
+53	bank-GZ01546	direct#2	混合	是	f(-2)（数）+“得两个根”（说法）；title 错、同一点画两次
+54	bank-GZ01627	direct#3	说法	是	说用 Derivative 找驻点，图里没有；insight 错
+55	bank-GZ01653	direct#2	数-推导	否	导数式、驻点
+56	bank-GZ01482	direct#3	数-推导	是	方程、根、弦长、顶点、面积；文字离图很远
+57	bank-GZ01524	direct#2	数-结果	是	f(-6)、方程的解；insight 提到没有的滑块、title“值域”
+58	bank-GZ02335	best3#1	数-推导	是	配方得到的方程；图中文字漏负根、两点重合
+59	bank-GZ02848	direct#3	说法	是	“配成两个分式和为 1”无意义；insight 错
+60	bank-GZ03084	direct#3	混合	是	-29π/3 的值（数）+“对称轴在 kπ”（说法）；图只有一条水平线
+61	bank-GZ03604	direct#2	数-结果	是	法向量、切线斜率；图中文字显示成空
+62	bank-GZ03759	direct#0	数-推导	否	中点、一般方程的 D、E、F
+63	bank-GZ03707	direct#3	无	是	layout 对；insight 提到图里没有的 A
+64	bank-GZ03740	direct#3	数-结果	否	切点坐标写成 T(r,0)
+65	bank-GZ03759	direct#2	数-结果	否	圆心、半径
+66	bank-GZ03762	direct#0	数-结果	否	半径和方程右边
+67	bank-GZ03764	direct#0	数-结果	是	半径；insight 与题无关
+68	bank-GZ03797	direct#0	数-结果	否	中点、半径
+69	bank-GZ03924	direct#0	混合	是	弦长（数）+ 公共弦所在直线方程（{…} 写不出方程）；多一个没用的滑块
+70	bank-GZ04003	direct#0	数-结果	否	距离、中点（算式对、算错）
+71	bank-GZ03762	direct#3	数-结果	是	半径；insight 无意义
+72	bank-GZ03764	direct#1	数-结果	否	半径
+73	bank-GZ03797	direct#1	数-推导	是	代入后的算式错；图中文字只写横坐标、insight 无意义
+74	bank-GZ04003	direct#1	数-结果	否	距离
+75	bank-GZ04014	direct#0	数-结果	否	距离
+76	bank-GZ04029	direct#0	数-结果	否	距离、中点（括号也写乱）
+77	bank-GZ04077	direct#3	数-结果	是	斜率；图里 Slope(A,B) 是 NaN 还标成“斜率”
+78	bank-GZ04083	direct#3	无	是	layout 斜率对；图中文字把斜率当方程
+79	bank-GZ04093	direct#2	数-结果	是	斜率；图里 Slope(A,B) 是 NaN
+80	bank-GZ04003	direct#2	数-结果	否	距离、中点
+81	bank-GZ04014	direct#1	数-结果	否	距离
+82	bank-GZ04029	direct#1	数-结果	是	距离、中点；图中文字只写横坐标
+83	bank-GZ04105	direct#0	数-结果	否	点到直线距离（代入对、算错）
+84	bank-GZ04106	direct#0	数-结果	否	同 83
+85	bank-GZ04126	direct#0	数-结果	否	同 83
+86	bank-GZ04137	direct#0	数-推导	否	代入的系数错
+87	bank-GZ04146	direct#0	数-推导	否	代入的符号错
+88	bank-GZ04003	direct#3	数-结果	否	距离、中点
+89	bank-GZ04014	direct#2	数-结果	否	距离
+90	bank-GZ04105	direct#1	数-推导	否	代入的符号错
+91	bank-GZ04126	direct#1	数-结果	否	同 83
+92	bank-GZ04137	direct#1	数-结果	否	同 83
+93	bank-GZ04146	direct#1	数-推导	否	同 87
+94	bank-GZ04014	direct#3	无	是	layout 算式对；图中文字括号没关、缺纵坐标
+95	bank-GZ04105	direct#2	数-结果	否	同 83
+96	bank-GZ04126	direct#2	数-结果	否	同 83
+97	bank-GZ04137	direct#2	数-结果	否	同 83
+98	bank-GZ04146	direct#2	数-推导	否	同 87
+99	bank-GZ04348	direct#0	说法	否	“BC 在 x 轴上”不对
+100	bank-GZ04460	direct#1	数-结果	是	中点坐标；insight“最小值是 AB”错
+101	bank-GZ04105	direct#3	数-结果	否	同 83
+102	bank-GZ04126	direct#3	数-结果	否	同 83
+103	bank-GZ04137	direct#3	数-推导	否	同 86
+104	bank-GZ04146	direct#3	数-推导	否	同 87
+105	bank-GZ04348	direct#1	说法	否	同 99
+106	bank-GZ04672	direct#0	说法	是	距离之和写成 a（应为 2a）；insight 同错
+107	bank-GZ04348	direct#2	数-推导	是	高的算式错；insight 公式无意义
+108	bank-GZ04846	direct#3	说法	是	切线斜率公式错；同一点画两次
+109	bank-GZ04860	direct#0	数-推导	是	弦长算式（根号里是负数）；insight 无意义
+110	bank-GZ04838	direct#2	混合	是	斜率的值（数）+ 斜率公式（说法）；图中文字把斜率当方程
+111	bank-GZ04838	direct#3	数-结果	是	焦点坐标；同一点画两次
+112	bank-GZ05220	best3#0	数-结果	否	b、c 的值
+113	bank-GZ05266	direct#1	数-推导	否	联立后的方程、根
+114	bank-GZ05296	direct#0	数-推导	否	联立后的方程
+115	bank-GZ05501	direct#0	说法	否	对称轴写成 x=0（应为 y=0）
+116	bank-GZ05531	direct#0	说法	否	同 115
+117	bank-GZ05501	direct#1	说法	否	同 115
+118	bank-GZ05503	direct#1	说法	否	同 115
+119	bank-GZ05531	direct#1	说法	否	同 115
+120	bank-GZ05546	direct#0	说法	否	同 115
+121	bank-GZ05702	direct#2	数-推导	否	联立后的方程、根
+122	bank-GZ05741	direct#0	数-推导	否	交点、弦长式、中点
+123	bank-GZ05742	direct#0	数-结果	否	交点坐标
+124	bank-GZ05743	direct#0	数-推导	否	联立后的方程、根
+125	bank-GZ05905	direct#0	混合	是	方程、交点（数）+“关于 x=8 对称”（说法）；insight 错、多一个点
+126	bank-GZ05501	direct#3	说法	是	同 115；图中文字显示成空
+127	bank-GZ05503	direct#3	说法	是	对称轴写成竖线；insight 定义说乱
+128	bank-GZ05546	direct#2	说法	否	同 115
+129	bank-GZ05741	direct#1	数-推导	是	联立后的方程、根；文字离图很远
+130	bank-GZ05742	direct#3	数-推导	否	联立后的方程
+131	bank-GZ05743	direct#3	数-推导	否	联立后的方程、交点
+132	bank-GZ05905	direct#1	数-推导	否	联立后的方程、根
+133	bank-GZ05741	direct#2	数-推导	否	联立后的方程、弦长式
+134	bank-GZ06016	direct#0	说法	是	“是平行四边形的对角线”不成立；insight 同错
+135	bank-GZ06018	direct#0	混合	是	和向量的值（数）+ 对角线说法；insight 错
+136	bank-GZ06016	direct#1	说法	是	同 134
+137	bank-GZ06018	direct#1	混合	是	向量、模（数）+ 对角线说法；insight 错
+138	bank-GZ06024	direct#1	混合	是	向量的值（数）+ 对角线说法；图中文字把向量写成一个数
+139	bank-GZ08369	direct#0	说法	否	分段的解析式写错
+140	bank-GZ06018	direct#2	说法	否	对角线说法
+141	bank-GZ08065	direct#2	说法	是	“只涂 x 轴上方”不对；insight 错
+142	bank-GZ06024	direct#3	混合	是	(6,13)（数）+ 对角线说法；图中文字乱
+143	bank-GZ08606	direct#1	说法	是	公比为负仍说“在指数曲线上”；辅助曲线画不出
+144	bank-GZ08606	direct#3	混合	是	a₅ 的值（数）+ 指数曲线说法；insight 错
+145	bank-GZ08616	direct#2	说法	是	指数曲线说法；insight 错
+146	bank-GZ08629	direct#0	说法	是	同 145
+147	bank-GZ09264	direct#2	说法	是	“端点不包括在内”错；insight 同错
+148	bank-GZ09279	direct#1	数-结果	是	端点函数值；图中区间颠倒
+149	bank-GZ09308	direct#0	混合	是	x 的值（数）+ 把指数函数说成直线；insight 错、图看不清
+150	bank-GZ08616	direct#3	说法	是	同 145
+151	bank-GZ08629	direct#1	说法	是	同 145
+152	bank-GZ09831	direct#1	混合	否	模的算式（数）+ 对角线说法
+153	bank-GZ09848	direct#0	混合	否	模的算式（数）+ 对角线说法
+154	bank-GZ09849	direct#2	说法	否	通式漏了 m；对角线说法
+155	bank-GZ08629	direct#2	说法	是	同 145
+156	bank-GZ09848	direct#1	混合	否	模的算式（数）+ 对角线说法
+157	gk-I-choice-168	direct#1	数-结果	否	f(1) 的值
+158	gk-I-fill-65	direct#1	数-推导	否	|a-b| 的算式（平行四边形图里有，说法对）
+159	gk-I-fill-70	direct#0	说法	否	把函数改写错
+160	gk-I-choice-168	direct#3	数-结果	否	f(1) 的值
+161	gk-I-fill-70	direct#1	数-结果	否	切线斜率
+162	gk-II-choice-61	direct#3	说法	否	列错方程（由题意列式，不是算错）
+163	gk-II-choice-76	best3#1	说法	是	没说到答案 D；knowns 的 LaTeX 写坏、同一函数画两遍
+164	gk-II-choice-141	direct#3	无	是	layout 对；insight 错
+165	gk-II-choice-190	best3#1	数-结果	否	BC 的值
+166	gk-II-fill-7	direct#0	数-推导	否	导数式、斜率
+167	gk-II-fill-7	direct#2	数-推导	否	导数式、斜率
+168	gk-II-fill-73	direct#0	说法	否	求和公式写错
+169	bank-GZ08629	direct#3	说法	是	同 145
+170	bank-GZ09848	direct#2	混合	否	模的算式（数）+ 对角线说法
+171	bank-GZ09848	direct#3	混合	否	模的算式（数）+ 对角线说法
